@@ -134,6 +134,28 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     return Boolean(m?.linkedParent || m?.isCommunity);
   }
 
+  async function resolveDmGroupId(ids: string[]): Promise<string | null> {
+    if (!ids.length) return null;
+    const configured = await GroupModel.find({ platform: PLATFORM }, { groupId: 1 }).lean();
+    if (!configured.length) return null;
+    const memberHits = await MemberModel.find(
+      { platform: PLATFORM, groupId: { $in: configured.map((g) => g.groupId) }, platformUserId: { $in: ids }, active: { $ne: false } },
+      { groupId: 1 },
+    ).lean();
+    const hitIds = new Set(memberHits.map((m) => m.groupId));
+    for (const g of configured) {
+      const keys = await communityKeys(g.groupId);
+      const isComm = (await isCommunityGroup(g.groupId)) || keys.length > 1;
+      if (!isComm) continue;
+      if (hitIds.has(g.groupId)) return g.groupId;
+      for (const jid of keys) {
+        const m = await meta(jid);
+        if (m?.participants.some((p) => sameUser(p, ids))) return g.groupId;
+      }
+    }
+    return null;
+  }
+
   /** Satu WhatsApp Community = satu kelas (groupId bersama); grup biasa = JID grup itu sendiri. */
   async function resolveGroupId(chatId: string): Promise<string> {
     if (!isJidGroup(chatId)) return chatId;
@@ -319,17 +341,22 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     const text = textOf(content).trim();
     const info = contextInfoOf(content);
     const isGroup = Boolean(isJidGroup(chatId));
-    // Hanya aktif di grup yang tergabung dalam WhatsApp Community — abaikan DM & grup mandiri.
-    if (!isGroup || !(await isCommunityGroup(chatId))) return;
-    const authorJid = jidNormalizedUser(m.key.participant ?? '');
-    const altJid = jidNormalizedUser(m.key.participantAlt ?? '');
+    // Abaikan grup mandiri (non-Community); DM dilayani jika pengirim anggota grup Community yang sudah diatur.
+    if (isGroup && !(await isCommunityGroup(chatId))) return;
+    const authorJid = jidNormalizedUser(isGroup ? (m.key.participant ?? '') : chatId);
+    const altJid = jidNormalizedUser((isGroup ? m.key.participantAlt : (m.key as { remoteJidAlt?: string }).remoteJidAlt) ?? '');
     if (!authorJid) return;
     if (m.pushName) names.set(authorJid, m.pushName);
 
-    const groupId = await resolveGroupId(chatId);
+    const userIds = [authorJid, altJid].filter(Boolean);
+    const groupId = isGroup ? await resolveGroupId(chatId) : await resolveDmGroupId(userIds);
+    if (!groupId) return;
 
-    const actor = toMember(groupId, authorJid, m.pushName);
-    const isAdmin = await isAdminIn(groupId, [authorJid, altJid], chatId);
+    const storedMember = !isGroup
+      ? await MemberModel.findOne({ platform: PLATFORM, groupId, platformUserId: { $in: userIds } }, { platformUserId: 1, displayName: 1 }).lean()
+      : null;
+    const actor = toMember(groupId, storedMember?.platformUserId ?? authorJid, m.pushName ?? storedMember?.displayName);
+    const isAdmin = await isAdminIn(groupId, userIds, isGroup ? chatId : undefined);
     const base: Context = { platform: PLATFORM, groupId, channelId: chatId, actor, isAdmin };
 
     // 1) Jawaban untuk pilihan "balas angka" atau form (abaikan awalan @mention seperti "@MIC-Bot 1").

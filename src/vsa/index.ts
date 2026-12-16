@@ -150,6 +150,9 @@ export function createCore(llm: LLMProvider, deps: CoreDeps = {}): Core {
         // Chat pribadi: tidak masuk buffer obrolan grup & tidak dideteksi sebagai janji (privasi).
         if (!group || group.pilotMode === 'jeda') return [];
         if (msg.attachments.length) return handleKasProof(llm, msg, group);
+        if (HELP_WORDS.test(msg.text) && msg.text.length < 80) {
+          return [{ to: { kind: 'channel', channelId: msg.channelId, replyTo: msg.id }, text: helpText({ isAdmin: Boolean(msg.authorIsAdmin), kasChannelId: group.kasChannelId, textCommands: msg.platform === 'whatsapp' }) }];
+        }
         const remind = await handleReminderRequest(msg, group);
         if (remind) return remind;
         return answerQuestion(llm, { ...msg, mentionsBot: true }, group);

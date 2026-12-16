@@ -6,28 +6,35 @@ export async function getGroup(platform: Platform, groupId: string): Promise<Gro
 }
 
 export interface SetupInput {
-  className: string;
+  className?: string;
   /** undefined = tidak diubah (kelas baru: UMUM). */
   major?: string;
   speechLevel?: SpeechLevel;
-  mainChannelId: string;
+  mainChannelId?: string;
   /** undefined = tidak diubah; null = dikosongkan. */
   kasChannelId?: string | null;
   oppsChannelId?: string | null;
+  reviewChannelId?: string | null;
 }
 
 /** Simpan profil kelas. Hanya field yang diberikan yang berubah — "/setup tutur:krama" tidak menghapus channel kas. */
 export async function setupGroup(ctx: Pick<Context, 'platform' | 'groupId'>, input: SetupInput): Promise<GroupDoc> {
-  const set: Record<string, unknown> = { className: input.className };
-  const onInsert: Record<string, unknown> = { mainChannelId: input.mainChannelId };
+  const set: Record<string, unknown> = {};
+  const onInsert: Record<string, unknown> = {};
+  if (input.className !== undefined) set.className = input.className;
   if (input.major !== undefined) set.major = input.major.toUpperCase();
   else onInsert.major = 'UMUM';
   if (input.speechLevel !== undefined) set.speechLevel = input.speechLevel;
+  if (input.mainChannelId !== undefined) set.mainChannelId = input.mainChannelId;
   if (input.kasChannelId !== undefined) set.kasChannelId = input.kasChannelId;
   if (input.oppsChannelId !== undefined) set.oppsChannelId = input.oppsChannelId;
+  if (input.reviewChannelId !== undefined) {
+    set['kas.reviewChannelId'] = input.reviewChannelId;
+    set['kas.reviewChannelPrivate'] = false;
+  }
   const doc = await GroupModel.findOneAndUpdate(
     { platform: ctx.platform, groupId: ctx.groupId },
-    { $set: set, $setOnInsert: onInsert },
+    { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(onInsert).length ? { $setOnInsert: onInsert } : {}) },
     { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
   ).lean<GroupDoc>();
   return doc!;

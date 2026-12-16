@@ -17,7 +17,7 @@ import { COMMANDS } from '../../../vsa/shared/commands.ts';
 import { addMissingMembers, groupsOfMember } from '../../../vsa/shared/groups.ts';
 import type { Core } from '../../../vsa/index.ts';
 import { mention, type Attachment, type Context, type IncomingMessage, type Member, type MessageBody, type OutgoingMessage, type Reply, type Sender } from '../../../vsa/shared/types.ts';
-import { MemberModel, WaPromptModel, type WaPromptDoc } from '../../db/models.ts';
+import { GroupModel, MemberModel, OnboardingModel, WaPromptModel, type WaPromptDoc } from '../../db/models.ts';
 import { sendAll } from '../sendAll.ts';
 import { typingChannel, typingDelayMs } from '../typing.ts';
 import { jidUser, matchChoice, parseCommand, parseFormReply, renderBodyWa, renderFormWa } from './format.ts';
@@ -116,10 +116,53 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
   const sameUser = (p: { id: string; lid?: string; phoneNumber?: string }, ids: string[]) =>
     [p.id, p.lid, p.phoneNumber].filter(Boolean).some((x) => ids.includes(jidNormalizedUser(x!)));
 
-  async function isAdminIn(groupJid: string, ids: string[]): Promise<boolean> {
-    if (!isJidGroup(groupJid)) return false;
-    const m = await meta(groupJid);
-    return Boolean(m?.participants.find((p) => sameUser(p, ids))?.admin);
+  async function communityKeys(chatId: string): Promise<string[]> {
+    if (!isJidGroup(chatId)) return [chatId];
+    const m = await meta(chatId);
+    const parent = m?.linkedParent ?? (m?.isCommunity ? m.id : undefined);
+    if (!parent) return [chatId];
+    const out = new Set<string>([chatId, parent]);
+    for (const [id, entry] of groupCache) {
+      if (id === parent || entry.meta.linkedParent === parent) out.add(id);
+    }
+    return [...out];
+  }
+
+  /** Satu WhatsApp Community = satu kelas (groupId bersama); grup biasa = JID grup itu sendiri. */
+  async function resolveGroupId(chatId: string): Promise<string> {
+    if (!isJidGroup(chatId)) return chatId;
+    const keys = await communityKeys(chatId);
+    if (keys.length <= 1) return chatId;
+    const g = await GroupModel.findOne({ platform: PLATFORM, groupId: { $in: keys } }, { groupId: 1 }).lean();
+    if (g) return g.groupId;
+    const ob = await OnboardingModel.findOne({ platform: PLATFORM, groupId: { $in: keys } }, { groupId: 1 }).lean();
+    if (ob) return ob.groupId;
+    const m = await meta(chatId);
+    return m?.linkedParent ?? chatId;
+  }
+
+  function resolveChannel(chatId: string, groupId: string, isGroup: boolean, token: string): string | undefined {
+    const t = token.trim();
+    if (!t) return undefined;
+    if (/^(ini|sini|here)$/i.test(t)) return isGroup ? chatId : undefined;
+    if (isJidGroup(t)) return t;
+    const lower = t.toLowerCase();
+    const parent =
+      groupCache.get(chatId)?.meta.linkedParent ??
+      groupCache.get(groupId)?.meta.linkedParent ??
+      (groupCache.get(groupId)?.meta.isCommunity ? groupId : undefined);
+    const candidates = [...groupCache.values()]
+      .map((e) => e.meta)
+      .filter((g) => g.id === chatId || g.id === groupId || Boolean(parent && (g.id === parent || g.linkedParent === parent)));
+    return candidates.find((g) => g.subject.toLowerCase() === lower)?.id ?? candidates.find((g) => g.subject.toLowerCase().includes(lower))?.id;
+  }
+
+  async function isAdminIn(groupJid: string, ids: string[], chatId?: string): Promise<boolean> {
+    for (const jid of new Set([chatId, groupJid].filter((x): x is string => Boolean(x && isJidGroup(x))))) {
+      const m = await meta(jid);
+      if (m?.participants.find((p) => sameUser(p, ids))?.admin) return true;
+    }
+    return false;
   }
 
   const toMember = (groupId: string, jid: string, name?: string | null): Member => ({
@@ -282,13 +325,20 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     if (!authorJid) return;
     if (m.pushName) names.set(authorJid, m.pushName);
 
-    // Kelas yang dimaksud: grup ini, atau (chat pribadi) kelas tempat pengirim terdaftar.
-    let groupId = chatId;
+    // Kelas yang dimaksud: grup/komunitas ini, atau (chat pribadi) kelas tempat pengirim terdaftar.
+    let groupId = isGroup ? await resolveGroupId(chatId) : chatId;
     if (!isGroup) {
-      // Catatan anggota bisa basi (sudah keluar grup) → pastikan masih peserta grup saat ini.
+      // Catatan anggota bisa basi (sudah keluar grup) → pastikan masih peserta grup/komunitas saat ini.
       const recorded = await groupsOfMember(PLATFORM, [authorJid, altJid]);
       const groups: string[] = [];
-      for (const g of recorded) if ((await meta(g))?.participants.some((p) => sameUser(p, [authorJid, altJid]))) groups.push(g);
+      for (const g of recorded) {
+        for (const k of await communityKeys(g)) {
+          if ((await meta(k))?.participants.some((p) => sameUser(p, [authorJid, altJid]))) {
+            groups.push(g);
+            break;
+          }
+        }
+      }
       if (groups.length !== 1) {
         await sendBody(
           chatId,
@@ -305,7 +355,7 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     }
 
     const actor = toMember(groupId, authorJid, m.pushName);
-    const isAdmin = await isAdminIn(groupId, [authorJid, altJid]);
+    const isAdmin = await isAdminIn(groupId, [authorJid, altJid], chatId);
     const base: Context = { platform: PLATFORM, groupId, channelId: chatId, actor, isAdmin };
 
     // 1) Jawaban untuk pilihan "balas angka" atau form (abaikan awalan @mention seperti "@MIC-Bot 1").
@@ -331,7 +381,12 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     // "/help" & "/menu" = alias "/bantuan" (ditangani core seperti perintah lain).
     const commandText = text.replace(/^([/!])(help|menu)\b/i, '$1bantuan');
     const mentioned = (info?.mentionedJid ?? []).map((j) => jidNormalizedUser(j)).filter((j) => !isBot(j));
-    const cmd = parseCommand(commandText, COMMANDS, (tok) => (tok.startsWith('@') ? mentioned.find((j) => jidUser(j) === tok.slice(1)) : undefined));
+    const cmd = parseCommand(
+      commandText,
+      COMMANDS,
+      (tok) => (tok.startsWith('@') ? mentioned.find((j) => jidUser(j) === tok.slice(1)) : undefined),
+      (tok) => resolveChannel(chatId, groupId, isGroup, tok),
+    );
     if (cmd) {
       if ('error' in cmd) return void (await sendBody(chatId, { text: `⚠️ ${cmd.error}` }, { groupId, quoteId: m.key.id }));
       const r = await core.onCommand({ ...base, name: cmd.name, options: cmd.options });
@@ -378,18 +433,27 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
   // ---------- Grup: sapa saat masuk, sinkron anggota ----------
 
   async function membersOf(groupId: string): Promise<Member[]> {
-    const m = await meta(groupId);
-    if (!m) return [];
-    const ids = m.participants.map((p) => jidNormalizedUser(p.id)).filter((j) => !isBot(j));
+    const keys = await communityKeys(groupId);
+    const idSet = new Set<string>();
+    for (const k of keys) {
+      const m = await meta(k);
+      for (const p of m?.participants ?? []) {
+        const j = jidNormalizedUser(p.id);
+        if (!isBot(j)) idSet.add(j);
+      }
+    }
+    const ids = [...idSet];
+    if (!ids.length) return [];
     const known = await MemberModel.find({ platform: PLATFORM, groupId, platformUserId: { $in: ids } }).lean();
     const nameOf = new Map(known.map((k) => [k.platformUserId, k.displayName]));
     return ids.map((j) => toMember(groupId, j, nameOf.get(j)));
   }
 
-  async function greet(groupId: string) {
+  async function greet(chatId: string) {
     try {
+      const groupId = await resolveGroupId(chatId);
       await addMissingMembers(await membersOf(groupId));
-      await sendAll(sender, await core.onJoin({ platform: PLATFORM, groupId, channelId: groupId }), 'whatsapp');
+      await sendAll(sender, await core.onJoin({ platform: PLATFORM, groupId, channelId: chatId }), 'whatsapp');
     } catch (err) {
       console.error('[whatsapp] gagal menyapa grup:', (err as Error).message);
     }
@@ -496,17 +560,18 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
       }
     });
 
-    s.ev.on('group-participants.update', (ev) => {
+    s.ev.on('group-participants.update', async (ev) => {
       groupCache.delete(ev.id);
       const ids = ev.participants.map((p) => jidNormalizedUser(p.id));
+      const groupId = await resolveGroupId(ev.id);
       if (ev.action === 'remove') {
         // Keluar/dikeluarkan → tidak lagi ditagih kas & tidak bisa memakai chat pribadi untuk kelas ini.
-        void MemberModel.updateMany({ platform: PLATFORM, groupId: ev.id, platformUserId: { $in: ids } }, { $set: { active: false } }).catch(() => undefined);
+        void MemberModel.updateMany({ platform: PLATFORM, groupId, platformUserId: { $in: ids } }, { $set: { active: false } }).catch(() => undefined);
         return;
       }
       if (ev.action !== 'add') return;
       if (ids.some(isBot)) void greet(ev.id);
-      else void addMissingMembers(ids.map((j) => toMember(ev.id, j))).catch(() => undefined);
+      else void addMissingMembers(ids.map((j) => toMember(groupId, j))).catch(() => undefined);
     });
   }
 

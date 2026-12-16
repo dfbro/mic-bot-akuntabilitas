@@ -155,6 +155,8 @@ export function createCore(llm: LLMProvider, deps: CoreDeps = {}): Core {
         }
         const remind = await handleReminderRequest(msg, group);
         if (remind) return remind;
+        const oppLink = await handleOppLink(llm, deps.reader, msg, group);
+        if (oppLink) return oppLink;
         return answerQuestion(llm, { ...msg, mentionsBot: true }, group);
       }
       // Rem darurat: kelas yang dijeda tidak diproses sama sekali (perintah tetap jalan untuk membuka jeda).

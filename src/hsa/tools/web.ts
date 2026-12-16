@@ -85,7 +85,7 @@ const guardedLookup: LookupFunction = (hostname, options, callback) => {
   });
 };
 
-function checkUrl(raw: string): URL {
+export function checkUrl(raw: string): URL {
   let url: URL;
   try {
     url = new URL(raw);

@@ -42,4 +42,10 @@ describe('normalisasi hasil baca halaman lomba', () => {
     expect(deadlineOf('30 Nov 2026')).toBeNull();
     expect(deadlineOf(null)).toBeNull();
   });
+  test('guidebookUrl https valid disimpan, non-https diabaikan', () => {
+    const ok = normalizeExtraction({ ...base, guidebookUrl: 'https://lomba.id/juknis.pdf' }, NOW);
+    expect(ok.ok && ok.data.guidebookLink).toBe('https://lomba.id/juknis.pdf');
+    const bad = normalizeExtraction({ ...base, guidebookUrl: 'http://lomba.id/juknis.pdf' }, NOW);
+    expect(bad.ok && bad.data.guidebookLink).toBeNull();
+  });
 });

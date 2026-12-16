@@ -223,7 +223,7 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
   /** Kirim satu body ke chat; simpan pilihan/form supaya balasan angka bisa dikenali. */
   async function sendBody(chatId: string, body: MessageBody, ctx: { groupId: string; quoteId?: string | null }): Promise<WAMessage | undefined> {
     const s = await connected();
-    const { text, mentions } = renderBodyWa(body);
+    const { text, mentions } = renderBodyWa(body, (id) => groupCache.get(id)?.meta.subject);
     const quoted = ctx.quoteId ? sent.get(ctx.quoteId) : undefined;
     const out = await enqueue(async () => {
       if (body.file) {

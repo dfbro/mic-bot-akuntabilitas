@@ -18,15 +18,14 @@ export function toWaMarkdown(s: string): string {
 }
 
 /** Token mention core → "@nomor" + daftar JID yang harus ikut di `mentions` supaya benar-benar nge-tag. */
-export function renderTextWa(text: string): { text: string; mentions: string[] } {
+export function renderTextWa(text: string, channelName?: (id: string) => string | undefined): { text: string; mentions: string[] } {
   const mentions: string[] = [];
   const out = renderTokens(text, {
     user: (id) => {
       if (!mentions.includes(id)) mentions.push(id);
       return `@${jidUser(id)}`;
     },
-    // Di WhatsApp kelas = satu grup; "channel kas" ya grup itu sendiri.
-    channel: () => 'grup ini',
+    channel: (id) => channelName?.(id) ?? 'grup ini',
   });
   return { text: toWaMarkdown(out), mentions };
 }
@@ -40,7 +39,7 @@ export function renderActions(actions: Action[]): string {
 }
 
 /** MessageBody netral → satu teks WhatsApp (teks, kartu, pilihan, berkas dirender terpisah oleh adapter). */
-export function renderBodyWa(body: MessageBody): { text: string; mentions: string[] } {
+export function renderBodyWa(body: MessageBody, channelName?: (id: string) => string | undefined): { text: string; mentions: string[] } {
   const parts: string[] = [];
   if (body.text) parts.push(body.text);
   if (body.card) {
@@ -52,7 +51,7 @@ export function renderBodyWa(body: MessageBody): { text: string; mentions: strin
     parts.push(card.join('\n'));
   }
   if (body.actions?.length) parts.push(renderActions(body.actions));
-  return renderTextWa(parts.join('\n\n'));
+  return renderTextWa(parts.join('\n\n'), channelName);
 }
 
 export function renderFormWa(form: Form): string {
@@ -174,7 +173,11 @@ export function parseCommand(
       const v = coerce(opt, kv![2]!, resolveUser, resolveChannel);
       if (v instanceof Error) return { error: v.message };
       out[opt.name] = v;
-    } else positional.push(tok);
+    } else {
+      const bareChannel = options.find((o) => o.type === 'channel' && o.name === tok.toLowerCase());
+      if (bareChannel) return { error: `Gunakan format ${bareChannel.name}:ini atau ${bareChannel.name}:"Nama Grup"` };
+      positional.push(tok);
+    }
   }
   // Sisa kata diisikan berurutan ke opsi yang belum terisi; opsi teks terakhir menampung sisa kalimat.
   const free = options.filter((o) => out[o.name] === undefined && o.type !== 'channel');

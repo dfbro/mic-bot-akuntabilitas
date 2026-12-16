@@ -14,6 +14,7 @@ const EnvSchema = z.object({
   WHATSAPP_ENABLED: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).default('false')),
   WA_PHONE_NUMBER: z.preprocess((v) => (typeof v === 'string' ? v.replace(/[\s+()-]/g, '') || undefined : v), z.string().regex(/^\d{8,15}$/, 'angka saja dengan kode negara, mis. 6281234567890').optional()),
   WA_AUTH_DIR: z.preprocess(emptyToUndefined, z.string().default('./data/wa-auth')),
+  WA_AUTH_MODE: z.preprocess(emptyToUndefined, z.enum(['pairing', 'qr']).default('pairing')),
 
   MONGODB_URI: z.preprocess(emptyToUndefined, z.string().default('mongodb://localhost:27017/mic')),
 
@@ -57,7 +58,7 @@ export interface LLMEndpoint {
 
 export interface Config {
   discord: { token?: string; clientId?: string; guildId?: string; operatorId?: string };
-  whatsapp: { enabled: boolean; phoneNumber?: string; authDir: string };
+  whatsapp: { enabled: boolean; phoneNumber?: string; authDir: string; authMode: 'pairing' | 'qr' };
   mongoUri: string;
   llm: {
     text: LLMEndpoint;
@@ -94,7 +95,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const backupFor = (baseUrl: string) => (new URL(baseUrl).hostname.endsWith('openrouter.ai') ? e.BACKUP_OPENROUTER_API_KEY : undefined);
   return {
     discord: { token: e.DISCORD_TOKEN, clientId: e.DISCORD_CLIENT_ID, guildId: e.DISCORD_GUILD_ID, operatorId: e.OPERATOR_DISCORD_ID },
-    whatsapp: { enabled: e.WHATSAPP_ENABLED === 'true', phoneNumber: e.WA_PHONE_NUMBER, authDir: e.WA_AUTH_DIR },
+    whatsapp: { enabled: e.WHATSAPP_ENABLED === 'true', phoneNumber: e.WA_PHONE_NUMBER, authDir: e.WA_AUTH_DIR, authMode: e.WA_AUTH_MODE },
     mongoUri: e.MONGODB_URI,
     llm: {
       text: { baseUrl: e.LLM_BASE_URL, apiKey: textKey ?? e.BACKUP_OPENROUTER_API_KEY, backupApiKey: backupFor(e.LLM_BASE_URL), model: e.LLM_TEXT_MODEL },

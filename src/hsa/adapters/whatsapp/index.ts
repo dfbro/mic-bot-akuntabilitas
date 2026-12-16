@@ -46,8 +46,6 @@ function makeLogger(): Logger {
 
 const PLATFORM = 'whatsapp' as const;
 const GROUP_CACHE_MS = 5 * 60_000;
-/** Balasan angka tanpa me-reply hanya dihitung untuk pilihan yang baru saja dikirim. */
-const LOOSE_CHOICE_MS = 15 * 60_000;
 /** Pesan yang tertunda saat bot offline lebih tua dari ini diabaikan (jangan memproses pilihan basi). */
 const STALE_MS = 5 * 60_000;
 const SEND_GAP_MS = 600;
@@ -322,13 +320,10 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     ];
   }
 
-  /** Cari pesan pilihan/form yang sedang dijawab: lewat reply, atau angka polos untuk pilihan terbaru. */
-  async function findPrompt(chatId: string, text: string, quotedId: string | null | undefined): Promise<WaPromptDoc | null> {
-    if (quotedId) return WaPromptModel.findOne({ chatId, messageId: quotedId }).lean<WaPromptDoc>();
-    if (!/^\s*(?:\d{1,2}\s*[.)]?|[1-9]️?⃣)\s*$/u.test(text)) return null;
-    return WaPromptModel.findOne({ chatId, 'actions.0': { $exists: true }, createdAt: { $gte: new Date(Date.now() - LOOSE_CHOICE_MS) } })
-      .sort({ createdAt: -1 })
-      .lean<WaPromptDoc>();
+  /** Cari pesan pilihan/form yang sedang dijawab: harus me-reply pesan bot agar angka di obrolan biasa tidak tertangkap. */
+  async function findPrompt(chatId: string, quotedId: string | null | undefined): Promise<WaPromptDoc | null> {
+    if (!quotedId) return null;
+    return WaPromptModel.findOne({ chatId, messageId: quotedId }).lean<WaPromptDoc>();
   }
 
   async function handleMessage(m: WAMessage) {
@@ -361,7 +356,7 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
 
     // 1) Jawaban untuk pilihan "balas angka" atau form (abaikan awalan @mention seperti "@MIC-Bot 1").
     const choiceText = text.replace(/^(?:@\d+\s+)+/, '').trim();
-    const prompt = await findPrompt(chatId, choiceText, info?.stanzaId);
+    const prompt = await findPrompt(chatId, info?.stanzaId);
     if (prompt) {
       if (prompt.form && info?.stanzaId) {
         const values = parseFormReply(text, prompt.form.fields as { id: string; label: string; required?: boolean }[]);

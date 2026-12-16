@@ -14,6 +14,8 @@ export interface Attachment {
   name: string;
   contentType?: string;
   size?: number;
+  /** Hash stiker (untuk mendeteksi stiker yang sering dipakai di grup). */
+  stickerKey?: string;
   /** Adapter yang tahu cara mengambil byte-nya (URL CDN Discord, media WA, dll). */
   getData: () => Promise<Uint8Array>;
 }

@@ -14,7 +14,7 @@ import makeWASocket, {
 } from 'baileys';
 import { mkdir, rm } from 'node:fs/promises';
 import { COMMANDS } from '../../../vsa/shared/commands.ts';
-import { addMissingMembers, groupsOfMember } from '../../../vsa/shared/groups.ts';
+import { addMissingMembers } from '../../../vsa/shared/groups.ts';
 import type { Core } from '../../../vsa/index.ts';
 import { mention, type Attachment, type Context, type IncomingMessage, type Member, type MessageBody, type OutgoingMessage, type Reply, type Sender } from '../../../vsa/shared/types.ts';
 import { GroupModel, MemberModel, OnboardingModel, WaPromptModel, type WaPromptDoc } from '../../db/models.ts';
@@ -126,6 +126,12 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
       if (id === parent || entry.meta.linkedParent === parent) out.add(id);
     }
     return [...out];
+  }
+
+  async function isCommunityGroup(chatId: string): Promise<boolean> {
+    if (!isJidGroup(chatId)) return false;
+    const m = await meta(chatId);
+    return Boolean(m?.linkedParent || m?.isCommunity);
   }
 
   /** Satu WhatsApp Community = satu kelas (groupId bersama); grup biasa = JID grup itu sendiri. */
@@ -272,16 +278,18 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
   // ---------- Pesan masuk ----------
 
   async function attachmentsOf(m: WAMessage, c: proto.IMessage | undefined): Promise<Attachment[]> {
+    const sticker = c?.stickerMessage && !c.stickerMessage.isAnimated && c.stickerMessage.fileSha256 ? c.stickerMessage : null;
     const doc = c?.documentMessage && /^image\/(jpeg|png|webp)$/.test(c.documentMessage.mimetype ?? '') ? c.documentMessage : null;
-    const media = c?.imageMessage ?? doc;
+    const media = c?.imageMessage ?? doc ?? sticker;
     if (!media) return [];
     const size = Number(media.fileLength ?? 0);
-    if (size > MAX_MEDIA_BYTES) return [];
+    if (size > (sticker ? 2 * 1024 * 1024 : MAX_MEDIA_BYTES)) return [];
     return [
       {
-        name: doc ? (doc.fileName ?? 'gambar') : 'gambar.jpg',
-        contentType: media.mimetype ?? 'image/jpeg',
+        name: sticker ? 'sticker.webp' : doc ? (doc.fileName ?? 'gambar') : 'gambar.jpg',
+        contentType: media.mimetype ?? (sticker ? 'image/webp' : 'image/jpeg'),
         size,
+        ...(sticker ? { stickerKey: Buffer.from(sticker.fileSha256!).toString('hex') } : {}),
         getData: async () => {
           // fileLength bisa dipalsukan pengirim → batasi juga saat mengunduh.
           const stream = await downloadMediaMessage(m, 'stream', {}, { logger: makeLogger(), reuploadRequest: sock!.updateMediaMessage });
@@ -320,39 +328,14 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     const text = textOf(content).trim();
     const info = contextInfoOf(content);
     const isGroup = Boolean(isJidGroup(chatId));
-    const authorJid = jidNormalizedUser(isGroup ? (m.key.participant ?? '') : chatId);
-    const altJid = jidNormalizedUser((isGroup ? m.key.participantAlt : m.key.remoteJidAlt) ?? '');
+    // Hanya aktif di grup yang tergabung dalam WhatsApp Community — abaikan DM & grup mandiri.
+    if (!isGroup || !(await isCommunityGroup(chatId))) return;
+    const authorJid = jidNormalizedUser(m.key.participant ?? '');
+    const altJid = jidNormalizedUser(m.key.participantAlt ?? '');
     if (!authorJid) return;
     if (m.pushName) names.set(authorJid, m.pushName);
 
-    // Kelas yang dimaksud: grup/komunitas ini, atau (chat pribadi) kelas tempat pengirim terdaftar.
-    let groupId = isGroup ? await resolveGroupId(chatId) : chatId;
-    if (!isGroup) {
-      // Catatan anggota bisa basi (sudah keluar grup) → pastikan masih peserta grup/komunitas saat ini.
-      const recorded = await groupsOfMember(PLATFORM, [authorJid, altJid]);
-      const groups: string[] = [];
-      for (const g of recorded) {
-        for (const k of await communityKeys(g)) {
-          if ((await meta(k))?.participants.some((p) => sameUser(p, [authorJid, altJid]))) {
-            groups.push(g);
-            break;
-          }
-        }
-      }
-      if (groups.length !== 1) {
-        await sendBody(
-          chatId,
-          {
-            text: groups.length
-              ? 'Kamu terdaftar di beberapa kelas 😅 Kirim bukti/pertanyaannya di grup kelasnya aja ya (foto bukti kasih keterangan *kas*).'
-              : 'Halo! 👋 Aku MIC-Bot, asisten kelas. Aku belum kenal kamu — pastikan kamu sudah pernah ngobrol di grup kelas yang ada aku-nya, lalu coba lagi.',
-          },
-          { groupId: chatId, quoteId: null },
-        );
-        return;
-      }
-      groupId = groups[0]!;
-    }
+    const groupId = await resolveGroupId(chatId);
 
     const actor = toMember(groupId, authorJid, m.pushName);
     const isAdmin = await isAdminIn(groupId, [authorJid, altJid], chatId);
@@ -451,6 +434,7 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
 
   async function greet(chatId: string) {
     try {
+      if (!(await isCommunityGroup(chatId))) return;
       const groupId = await resolveGroupId(chatId);
       await addMissingMembers(await membersOf(groupId));
       await sendAll(sender, await core.onJoin({ platform: PLATFORM, groupId, channelId: chatId }), 'whatsapp');

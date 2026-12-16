@@ -1,6 +1,6 @@
 import type { LLMProvider } from '../hsa/llm/provider.ts';
 import { collectPromiseReminders } from './billing/service.ts';
-import { answerQuestion } from './chat/ask.ts';
+import { answerQuestion, reactToFrequentSticker } from './chat/ask.ts';
 import { getGroup, setupGroup, upsertMember } from './shared/groups.ts';
 import { collectUndeliveredProofs, kasArus, kasSheet, kasTunai } from './kas/service.ts';
 import { collectSheetOffers, handleSheetLinkAction, pollSheetLinks, type SheetLinker } from './kas/sheetLink.ts';
@@ -188,6 +188,9 @@ export function createCore(llm: LLMProvider, deps: CoreDeps = {}): Core {
       // "jangan lupa besok bawa…" tanpa tag → bot menawarkan diri mengingatkan.
       const offer = await offerReminder(msg, group);
       if (offer) return offer;
+      // Stiker yang sering dipakai di grup → komentar singkat sesekali.
+      const stickerReply = await reactToFrequentSticker(llm, msg, group);
+      if (stickerReply) return stickerReply;
       return answerQuestion(llm, msg, group);
     },
 

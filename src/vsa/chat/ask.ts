@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { OpportunityModel, PromiseModel, ReminderModel, type GroupDoc, type PromiseDoc, type ReminderDoc } from '../../hsa/db/models.ts';
 import { askPrompt } from '../../hsa/llm/prompts/ask.ts';
-import { chatJson, type LLMProvider } from '../../hsa/llm/provider.ts';
+import { chatJson, visionJson, type LLMProvider } from '../../hsa/llm/provider.ts';
 import { listMembers } from '../shared/groups.ts';
 import { paidStatus, periodKey, periodLabel, rupiah, type KasPeriod } from '../kas/ledger.ts';
 import { ledgerEntries, rateOf } from '../kas/service.ts';
@@ -213,4 +213,40 @@ function cleanAnswer(reply: string): string | null {
   const t = sanitize(reply).replace(/@(everyone|here)/gi, '$1').replace(/<[@#][!&]?\d+>/g, '').trim();
   if (t.length < 2 || /https?:\/\//i.test(t)) return null;
   return t.length > 1200 ? `${t.slice(0, 1190)}…` : t;
+}
+
+const STICKER_MIN_USES = 3;
+const STICKER_COOLDOWN_MS = 5 * 60_000;
+const stickerStats = new Map<string, { count: number; lastReactAt: number }>();
+const StickerSchema = z.object({ reply: z.string().nullish() });
+
+/** Stiker yang sering dipakai di grup (≥ 3x) → komentar singkat sekali per 5 menit. */
+export async function reactToFrequentSticker(llm: LLMProvider, msg: IncomingMessage, group: GroupDoc): Promise<OutgoingMessage[] | null> {
+  const sticker = msg.attachments.find((a) => Boolean(a.stickerKey));
+  if (!sticker?.stickerKey) return null;
+  const k = `${msg.groupId}:${sticker.stickerKey}`;
+  const entry = stickerStats.get(k) ?? { count: 0, lastReactAt: 0 };
+  entry.count += 1;
+  stickerStats.set(k, entry);
+  if (stickerStats.size > 500) stickerStats.delete(stickerStats.keys().next().value!);
+
+  const nowMs = Date.now();
+  if (!llm.enabled || entry.count < STICKER_MIN_USES || nowMs - entry.lastReactAt < STICKER_COOLDOWN_MS) return null;
+  entry.lastReactAt = nowMs;
+
+  try {
+    const data = await sticker.getData();
+    const level = (group.speechLevel ?? 'sopan') as SpeechLevel;
+    const tone = level === 'santai' ? 'santai & akrab kayak temen sekelas' : level === 'krama' ? 'halus sopan (krama)' : 'ramah & sopan';
+    const prompt =
+      `Stiker ini sudah dipakai ${entry.count}x di grup kelas "${group.className}". ` +
+      `Beri 1 komentar singkat (maks 15 kata) yang nyambung sama gambar stikernya dengan gaya ${tone}. ` +
+      `Balas JSON {"reply": "..."}. Kalau nggak jelas atau nggak pantas dikomentari, balas {"reply": null}.`;
+    const out = await visionJson(llm, StickerSchema, prompt, { data, mimeType: sticker.contentType ?? 'image/webp' });
+    const clean = out?.reply ? cleanAnswer(out.reply) : null;
+    if (!clean) return null;
+    return [{ to: { kind: 'channel', channelId: msg.channelId, replyTo: msg.id }, text: clean }];
+  } catch {
+    return null;
+  }
 }

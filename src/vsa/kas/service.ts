@@ -49,7 +49,7 @@ const ProofSchema = z.object({
   refId: z.string().nullish(),
 });
 
-const isImage = (a: Attachment) => (a.contentType ?? '').startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(a.name);
+const isImage = (a: Attachment) => !a.stickerKey && ((a.contentType ?? '').startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(a.name));
 
 const ids = {
   approve: (id: string) => `k:ok:${id}`,

@@ -2,7 +2,7 @@
 // Memastikan semua yang dipakai saat demo hidup, tanpa menyentuh server Discord.
 import { PNG } from 'pngjs';
 import { z } from 'zod';
-import { discordOptions, loadConfig, wacrmOptions } from '../src/hsa/config.ts';
+import { discordOptions, loadConfig } from '../src/hsa/config.ts';
 import { looksLikePromise, heuristicExtract } from '../src/vsa/promises/prefilter.ts';
 import { connectDb, disconnectDb } from '../src/hsa/db/connect.ts';
 import { GroupModel } from '../src/hsa/db/models.ts';
@@ -26,7 +26,7 @@ const timed = async <T>(fn: () => Promise<T>) => {
 
 const config = loadConfig();
 if (discordOptions(config)) ok('DISCORD_TOKEN terisi');
-else if (wacrmOptions(config)) warn('DISCORD_TOKEN kosong — hanya WhatsApp (wacrm)');
+else if (config.whatsapp.enabled) warn('DISCORD_TOKEN kosong — hanya WhatsApp');
 else bad('Tidak ada platform aktif', 'isi DISCORD_TOKEN di .env');
 
 try {

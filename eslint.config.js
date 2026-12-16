@@ -9,7 +9,7 @@ export default tseslint.config(
     files: ['src/vsa/**/*.ts'],
     rules: {
       // VSA slices must stay platform-neutral (no Discord/WhatsApp adapter imports).
-      'no-restricted-imports': ['error', { patterns: ['discord.js', 'discord.js/*', '**/hsa/adapters/**'] }],
+      'no-restricted-imports': ['error', { patterns: ['discord.js', 'discord.js/*', 'baileys', '@whiskeysockets/baileys', '**/hsa/adapters/**'] }],
     },
   },
 );

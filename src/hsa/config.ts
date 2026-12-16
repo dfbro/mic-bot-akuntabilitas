@@ -10,12 +10,10 @@ const EnvSchema = z.object({
   // ID Discord orang yang menjalankan bot: menerima DM kalau bot sempat mati / scheduler macet.
   OPERATOR_DISCORD_ID: optionalString,
 
-  // WhatsApp via wacrm (official WhatsApp Business API CRM: https://github.com/ArnasDon/wacrm).
-  WACRM_BASE_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
-  WACRM_API_KEY: optionalString,
-  WACRM_WEBHOOK_SECRET: optionalString,
-  WACRM_WEBHOOK_PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().default(3001)),
-  WACRM_WEBHOOK_PATH: z.preprocess(emptyToUndefined, z.string().default('/webhooks/wacrm')),
+  // WhatsApp (Baileys, tidak resmi). Sesi login disimpan di WA_AUTH_DIR — rahasia, jangan di-commit.
+  WHATSAPP_ENABLED: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).default('false')),
+  WA_PHONE_NUMBER: z.preprocess((v) => (typeof v === 'string' ? v.replace(/[\s+()-]/g, '') || undefined : v), z.string().regex(/^\d{8,15}$/, 'angka saja dengan kode negara, mis. 6281234567890').optional()),
+  WA_AUTH_DIR: z.preprocess(emptyToUndefined, z.string().default('./data/wa-auth')),
 
   MONGODB_URI: z.preprocess(emptyToUndefined, z.string().default('mongodb://localhost:27017/mic')),
 
@@ -30,7 +28,8 @@ const EnvSchema = z.object({
   LLM_VISION_API_KEY: optionalString,
   // Hermes Agent API server tidak selalu mendukung response_format; matikan kalau perlu.
   LLM_JSON_MODE: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).default('true')),
-  // OpenRouter: pilih penyedia model tercepat.
+  // OpenRouter: pilih penyedia model tercepat. Untuk GLM, penyedia default bisa "berpikir"
+  // ratusan token dulu (3–9 dtk); urut latency ~1–2 dtk. "default" = biarkan OpenRouter memilih.
   LLM_PROVIDER_SORT: z.preprocess(emptyToUndefined, z.enum(['latency', 'throughput', 'price', 'default']).default('latency')),
   // OpenRouter: 'deny' = hanya provider yang tidak menyimpan/melatih dari prompt (data siswa). Default deny.
   LLM_DATA_COLLECTION: z.preprocess(emptyToUndefined, z.enum(['allow', 'deny']).default('deny')),
@@ -56,17 +55,9 @@ export interface LLMEndpoint {
   model: string;
 }
 
-export interface WacrmConfig {
-  baseUrl?: string;
-  apiKey?: string;
-  webhookSecret?: string;
-  webhookPort: number;
-  webhookPath: string;
-}
-
 export interface Config {
   discord: { token?: string; clientId?: string; guildId?: string; operatorId?: string };
-  wacrm: WacrmConfig;
+  whatsapp: { enabled: boolean; phoneNumber?: string; authDir: string };
   mongoUri: string;
   llm: {
     text: LLMEndpoint;
@@ -85,6 +76,7 @@ export interface Config {
 function googleOAuthOf(e: z.infer<typeof EnvSchema>): Config['googleOAuth'] {
   if (!e.GOOGLE_OAUTH_CLIENT_ID && !e.GOOGLE_OAUTH_CLIENT_SECRET) return undefined;
   if (!e.GOOGLE_OAUTH_CLIENT_ID || !e.GOOGLE_OAUTH_CLIENT_SECRET) throw new Error('Konfigurasi env tidak valid:\n  - GOOGLE_OAUTH_CLIENT_ID dan GOOGLE_OAUTH_CLIENT_SECRET harus diisi berdua');
+  // Tanpa kunci penyegel, token Google tidak boleh disimpan → fitur dimatikan dengan jelas.
   if (!e.SECRET_KEY) throw new Error('Konfigurasi env tidak valid:\n  - SECRET_KEY wajib diisi (≥ 32 karakter acak) untuk menyimpan login Google dengan aman');
   return { clientId: e.GOOGLE_OAUTH_CLIENT_ID, clientSecret: e.GOOGLE_OAUTH_CLIENT_SECRET, secretKey: e.SECRET_KEY };
 }
@@ -98,16 +90,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const e = parsed.data;
   const textKey = e.LLM_API_KEY ?? e.OPENROUTER_API_KEY;
   const visionBase = e.LLM_VISION_BASE_URL ?? e.LLM_BASE_URL;
+  // Key cadangan OpenRouter hanya dikirim ke OpenRouter, jangan ke endpoint lain (mis. Hermes lokal).
   const backupFor = (baseUrl: string) => (new URL(baseUrl).hostname.endsWith('openrouter.ai') ? e.BACKUP_OPENROUTER_API_KEY : undefined);
   return {
     discord: { token: e.DISCORD_TOKEN, clientId: e.DISCORD_CLIENT_ID, guildId: e.DISCORD_GUILD_ID, operatorId: e.OPERATOR_DISCORD_ID },
-    wacrm: {
-      baseUrl: e.WACRM_BASE_URL?.replace(/\/+$/, ''),
-      apiKey: e.WACRM_API_KEY,
-      webhookSecret: e.WACRM_WEBHOOK_SECRET,
-      webhookPort: e.WACRM_WEBHOOK_PORT,
-      webhookPath: e.WACRM_WEBHOOK_PATH.startsWith('/') ? e.WACRM_WEBHOOK_PATH : `/${e.WACRM_WEBHOOK_PATH}`,
-    },
+    whatsapp: { enabled: e.WHATSAPP_ENABLED === 'true', phoneNumber: e.WA_PHONE_NUMBER, authDir: e.WA_AUTH_DIR },
     mongoUri: e.MONGODB_URI,
     llm: {
       text: { baseUrl: e.LLM_BASE_URL, apiKey: textKey ?? e.BACKUP_OPENROUTER_API_KEY, backupApiKey: backupFor(e.LLM_BASE_URL), model: e.LLM_TEXT_MODEL },
@@ -125,27 +112,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     demoTimeScale: e.DEMO_TIME_SCALE,
     googleServiceAccountFile: e.GOOGLE_SERVICE_ACCOUNT_FILE,
     googleOAuth: googleOAuthOf(e),
-    lombaFeeds: e.LOMBA_FEEDS === 'off' ? [] : e.LOMBA_FEEDS.split(',').map((u) => u.trim()).filter((u) => /^https:\/\/.+/.test(u)),
+    lombaFeeds: e.LOMBA_FEEDS === 'off' ? [] : e.LOMBA_FEEDS.split(',').map((u) => u.trim()).filter((u) => /^https:\/\//.test(u)),
   };
 }
 
 /** Token Discord kalau ada; null = adapter Discord tidak dijalankan. */
 export function discordOptions(config: Config): { token: string; guildId?: string } | null {
   const { token, guildId } = config.discord;
+  // DISCORD_CLIENT_ID tidak lagi wajib: application id dibaca dari sesi login.
   return token ? { token, guildId } : null;
-}
-
-export interface WacrmOptions {
-  baseUrl: string;
-  apiKey: string;
-  webhookSecret?: string;
-  webhookPort: number;
-  webhookPath: string;
-}
-
-/** Opsi wacrm kalau WACRM_BASE_URL & WACRM_API_KEY terisi; null = adapter WhatsApp tidak dijalankan. */
-export function wacrmOptions(config: Config): WacrmOptions | null {
-  const { baseUrl, apiKey, webhookSecret, webhookPort, webhookPath } = config.wacrm;
-  if (!baseUrl || !apiKey) return null;
-  return { baseUrl, apiKey, webhookSecret, webhookPort, webhookPath };
 }

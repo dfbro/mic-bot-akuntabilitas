@@ -20,6 +20,7 @@
     "node": ">=18"
   },
   "dependencies": {
+    "baileys": "7.0.0-rc14",
     "discord.js": "^14.27.0",
     "jpeg-js": "0.4.4",
     "mongoose": "^9.11.3",

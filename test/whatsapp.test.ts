@@ -36,6 +36,11 @@ describe('render ke WhatsApp', () => {
     const r = renderBodyWa({ text: '@everyone halo' });
     expect(r.mentions).toEqual([]);
   });
+
+  test('referensi channel memakai nama grup jika tersedia', () => {
+    const r = renderBodyWa({ text: `kirim di ${channelRef(GROUP)}` }, (id) => (id === GROUP ? 'Kas' : undefined));
+    expect(r.text).toBe('kirim di Kas');
+  });
 });
 
 describe('balasan pilihan', () => {
@@ -93,6 +98,7 @@ describe('perintah teks', () => {
     expect(parseCommand('/kas atur', COMMANDS)).toMatchObject({ error: expect.stringContaining('nominal') });
     expect(parseCommand('/kas atur 5000 harian', COMMANDS)).toMatchObject({ error: expect.stringContaining('mingguan') });
     expect(parseCommand('/kas', COMMANDS)).toMatchObject({ error: expect.stringContaining('/kas rekap') });
+    expect(parseCommand('/setup channel_utama', COMMANDS)).toMatchObject({ error: expect.stringContaining('channel_utama:ini') });
   });
   test('bukan perintah → null (diperlakukan obrolan)', () => {
     expect(parseCommand('aku yang bikin PPT', COMMANDS)).toBeNull();

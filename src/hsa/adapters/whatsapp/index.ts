@@ -2,6 +2,7 @@ import makeWASocket, {
   Browsers,
   DisconnectReason,
   downloadMediaMessage,
+  fetchLatestBaileysVersion,
   isJidGroup,
   jidNormalizedUser,
   normalizeMessageContent,
@@ -403,8 +404,10 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
   async function connect() {
     await mkdir(opts.authDir, { recursive: true, mode: 0o700 });
     const { state, saveCreds } = await useMultiFileAuthState(opts.authDir);
+    const { version } = await fetchLatestBaileysVersion();
     const logger = makeLogger();
     const s = makeWASocket({
+      version,
       auth: state,
       logger,
       browser: Browsers.ubuntu('MIC-Bot'),

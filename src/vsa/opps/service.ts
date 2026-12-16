@@ -4,7 +4,7 @@ import { getGroup, NOT_SETUP_TEXT } from '../shared/groups.ts';
 import { createPendingPromise } from '../promises/service.ts';
 import { DAY_MS, formatWIB, now, wibParts } from '../shared/time.ts';
 import type { LLMProvider } from '../../hsa/llm/provider.ts';
-import { mention, sanitize, type Action, type ActionEvent, type Card, type CommandInvocation, type IncomingMessage, type OutgoingMessage, type Reply } from '../shared/types.ts';
+import { mention, sanitize, type Action, type ActionEvent, type Card, type CommandInvocation, type IncomingMessage, type OutgoingMessage, type Platform, type Reply } from '../shared/types.ts';
 import { DRAFT_PREFIX, importFeeds, importLinkAsDraft, importPosterAsDraft, publishDraft, type PageReader } from './importer.ts';
 import { inQuietHours } from '../shared/quiet.ts';
 import { audit } from '../team/audit.ts';
@@ -73,8 +73,30 @@ const OPP_WORDS = /\b(lomba|kompetisi|olimpiade|olim|hackathon|beasiswa|lks|chal
 const LINK_IMPORTS_PER_HOUR = 5;
 const recentImports = new Map<string, number[]>();
 
+function formatOppList(docs: OpportunityDoc[]): string {
+  return docs
+    .map((o, i) => {
+      const title = o.title.replace(DRAFT_PREFIX, '');
+      const parts = [
+        `${i + 1}. **${title}**${o.organizer && o.organizer !== '-' ? ` (${o.organizer})` : ''}`,
+        `   Deadline: ${formatWIB(o.deadline, 'date')}${o.fee ? ` · ${o.fee}` : ''}`,
+        ...(o.description ? [`   ${o.description}`] : []),
+        `   Link: ${o.link}`,
+        ...(o.guidebookLink ? [`   Guidebook: ${o.guidebookLink}`] : []),
+      ];
+      return parts.join('\n');
+    })
+    .join('\n\n');
+}
+
 /** "@MIC ada lomba nih https://…" atau link lomba di channel info lomba / DM → draf untuk disetujui pengurus. */
-export async function handleOppLink(llm: LLMProvider, reader: PageReader | undefined, msg: IncomingMessage, group: GroupDoc): Promise<OutgoingMessage[] | null> {
+export async function handleOppLink(
+  llm: LLMProvider,
+  reader: PageReader | undefined,
+  msg: IncomingMessage,
+  group: GroupDoc,
+  notify?: (platform: Platform, msg: OutgoingMessage) => Promise<void>,
+): Promise<OutgoingMessage[] | null> {
   const inOpps = msg.channelId === group.oppsChannelId;
   const poster = msg.attachments.find((a) => (a.contentType ?? '').startsWith('image/') && (a.size ?? 0) <= 10 * 1024 * 1024);
   const url = msg.text.match(LINK_RE)?.[0]?.replace(/[).,!?]+$/, '');
@@ -98,8 +120,12 @@ export async function handleOppLink(llm: LLMProvider, reader: PageReader | undef
     return [{ to, text: `Makasih ${mention(msg.author)}! Ini yang kebaca dari posternya 👇 Pengurus, cek dulu lalu simpan ya.`, card: oppCard(p.doc), actions: draftActions(String(p.doc._id)) }];
   }
   if (!reader || !url) return null;
+  await notify?.(msg.platform, { to, text: '🔍 Lagi baca halamannya & nyari guidebook/rulebook, tunggu bentar ya…' }).catch(() => undefined);
   const r = await importLinkAsDraft(llm, reader, { url, groupId: group.groupId, addedBy: msg.author.platformUserId, now: now() });
   if (!r.ok) return [{ to, text: `Makasih infonya 🙏 tapi aku belum bisa ambil datanya: ${r.reason}. Pengurus bisa tambah manual pakai \`/lomba tambah\`.` }];
+  if ('docs' in r) {
+    return [{ to, text: `Makasih ${mention(msg.author)}! Ketemu **${r.docs.length} lomba** dari link ini 👇\n\n${formatOppList(r.docs)}` }];
+  }
   if (r.duplicate) {
     const word = r.doc.kind === 'beasiswa' ? 'Beasiswa' : 'Lomba';
     const team = r.doc.kind === 'beasiswa' ? [] : [{ id: teamId(String(r.doc._id)), label: '👥 Bentuk tim', kind: 'primary' as const }];
@@ -188,6 +214,7 @@ export async function lombaTambah(cmd: CommandInvocation, llm?: LLMProvider, rea
     if (!isHttpsUrl(url)) return { reply: { text: 'Link harus URL https://', private: true } };
     const r = await importLinkAsDraft(llm, reader, { url, groupId: cmd.groupId, addedBy: cmd.actor.platformUserId, now: now() });
     if (!r.ok) return { reply: { text: `Aku belum bisa ambil datanya: ${r.reason}. Isi manual: \`/lomba tambah link:… judul:… deadline:YYYY-MM-DD\`.`, private: true } };
+    if ('docs' in r) return { reply: { text: `Ketemu **${r.docs.length} lomba** dari link ini 👇\n\n${formatOppList(r.docs)}`, private: true } };
     if (r.duplicate) return { reply: { text: 'Lomba ini sudah ada 👍', card: oppCard(r.doc), private: true } };
     return { reply: { text: 'Ini yang kebaca 👇 cek dulu, lalu simpan.', card: oppCard(r.doc), actions: draftActions(String(r.doc._id)), private: true } };
   }

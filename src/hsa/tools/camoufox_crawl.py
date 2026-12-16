@@ -7,9 +7,9 @@ from urllib.parse import urlparse
 from camoufox.sync_api import Camoufox
 from pypdf import PdfReader
 
-MAX_MAIN_CHARS = 8000
+MAX_MAIN_CHARS = 16000
 MAX_SUB_CHARS = 5000
-MAX_TOTAL_CHARS = 15000
+MAX_TOTAL_CHARS = 24000
 
 HIGH_KW = re.compile(
     r"\b(rulebook|guidebook|juknis|buku[\s_-]*panduan|panduan|pedoman|booklet|syarat|ketentuan|timeline|jadwal|pendaftaran|registrasi)\b|\.pdf($|\?)",
@@ -135,6 +135,10 @@ def main():
                 sections.append(f"=== {label or sub_title or 'DETAIL'} ({sub_url}) ===\n{sub_text[:MAX_SUB_CHARS]}")
             except Exception:
                 continue
+
+        if scored:
+            link_lines = [f"- {label or 'link'}: {href}" for _, href, label in scored[:20]]
+            sections.append("=== DAFTAR LINK ===\n" + "\n".join(link_lines))
 
         combined = "\n\n".join(sections)[:MAX_TOTAL_CHARS]
         print(json.dumps({"url": final_url, "title": title, "text": combined, "guidebookUrl": guidebook_url}, ensure_ascii=False))

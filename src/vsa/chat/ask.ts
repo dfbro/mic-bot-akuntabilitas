@@ -25,7 +25,7 @@ const TOPICS: Record<Topic, RegExp> = {
 // Kata tanya kuat cukup sendirian; kata lemah ("udah", "ada") butuh partikel tanya di akhir
 // supaya "tugasnya udah aku kirim" tidak dianggap pertanyaan.
 // Termasuk bahasa Jawa ngoko/krama (opo/piye/menapa/wonten…), karena tingkat tutur grup bisa krama.
-const STRONG_Q = /\b(apa|apaan|berapa|kapan|siapa|gimana|bagaimana|mana|opo|piye|sopo|endi|pira|menapa|pinten|sinten|pundi)\b/i;
+const STRONG_Q = /\b(apa|apaan|berapa|kapan|siapa|gimana|bagaimana|mana|opo|piye|sopo|endi|pira|menapa|pinten|sinten|pundi|info|cek|rekap|status|daftar|list|spill)\b/i;
 const WEAK_Q = /\b(ada|udah|sudah|belum|blm|ono|onok|wis|durung|wonten|sampun|dereng)\b/i;
 const QUESTION_TAIL = /\b(gak|ga|nggak|ngga|enggak|engga|belum|blm|kah|nih|ya|yak|kan|sih|gk|ora|durung|mboten|dereng|nggih|to|ta)\s*[.!~]*$/i;
 

@@ -46,6 +46,8 @@ describe('pertanyaan yang dijawab bot', () => {
     expect(looksLikeQuestion('ono tugas ora')).toBe(true);
     expect(looksLikeQuestion('pengingat aku apa aja?')).toBe(true);
     expect(looksLikeQuestion('reminder buat besok ada gak')).toBe(true);
+    expect(looksLikeQuestion('info kas')).toBe(true);
+    expect(looksLikeQuestion('cek tugas')).toBe(true);
   });
   test('tidak lolos', () => {
     expect(looksLikeQuestion('wkwk iya bener')).toBe(false);

@@ -136,9 +136,10 @@ export async function handleOnboardingMessage(msg: IncomingMessage, ops: Platfor
   const o = await OnboardingModel.findOne({ platform: msg.platform, groupId: msg.groupId }).lean<OnboardingDoc>();
 
   if (msg.mentionsBot) {
-    // "@MIC-Bot setup" oleh admin → mulai/ulang. Belum diatur & bot disapa → tawarkan setup.
+    // "@MIC-Bot setup" oleh admin → mulai/ulang. Belum diatur & bot disapa → tawarkan setup sekali.
     if (msg.authorIsAdmin && SETUP_WORDS.test(msg.text)) return startOnboarding(msg.platform, msg.groupId, msg.channelId, configured);
-    if (!configured && (!o || o.step === 'greet')) return startOnboarding(msg.platform, msg.groupId, msg.channelId);
+    if (!configured && !o) return startOnboarding(msg.platform, msg.groupId, msg.channelId);
+    if (!configured && o?.step === 'greet') return [say(msg.channelId, 'Kelas belum di-setup — admin cukup balas *1* (atau ketik */setup*) buat mulai ya 🙏')];
   }
 
   if (!o || o.channelId !== msg.channelId || o.interviewerId !== msg.author.platformUserId) return null;

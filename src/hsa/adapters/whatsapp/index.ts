@@ -308,8 +308,9 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     const isAdmin = await isAdminIn(groupId, [authorJid, altJid]);
     const base: Context = { platform: PLATFORM, groupId, channelId: chatId, actor, isAdmin };
 
-    // 1) Jawaban untuk pilihan "balas angka" atau form.
-    const prompt = await findPrompt(chatId, text, info?.stanzaId);
+    // 1) Jawaban untuk pilihan "balas angka" atau form (abaikan awalan @mention seperti "@MIC-Bot 1").
+    const choiceText = text.replace(/^(?:@\d+\s+)+/, '').trim();
+    const prompt = await findPrompt(chatId, choiceText, info?.stanzaId);
     if (prompt) {
       if (prompt.form && info?.stanzaId) {
         const values = parseFormReply(text, prompt.form.fields as { id: string; label: string; required?: boolean }[]);
@@ -318,7 +319,7 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
         await WaPromptModel.deleteOne({ _id: prompt._id });
         return applyReply(r, { ...base, groupId: prompt.groupId, chatId, replyTo: m.key.id ?? undefined });
       }
-      const i = matchChoice(text, prompt.actions);
+      const i = matchChoice(choiceText, prompt.actions);
       if (i !== null) {
         const ctx = { ...base, groupId: prompt.groupId, isAdmin: prompt.groupId === groupId ? isAdmin : await isAdminIn(prompt.groupId, [authorJid, altJid]) };
         const r = await core.onAction({ ...ctx, actionId: prompt.actions[i]!.id!, messageId: prompt.messageId });

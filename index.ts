@@ -45,8 +45,17 @@ if (config.googleServiceAccountFile) {
 }
 // Login Google pengurus (opsional): bot membuat sheet sendiri di Drive bendahara.
 const sheetLinker = config.googleOAuth ? new GoogleDeviceLinker(config.googleOAuth) : undefined;
-const core = createCore(llm, { reader: webReader, sheets, sheetLinker, lombaFeeds: config.lombaFeeds });
 const senders: Partial<Record<Platform, Sender>> = {};
+const core = createCore(llm, {
+  reader: webReader,
+  sheets,
+  sheetLinker,
+  lombaFeeds: config.lombaFeeds,
+  notify: (platform, msg) => {
+    const s = senders[platform];
+    return s ? s.send(msg).then(() => undefined) : Promise.resolve();
+  },
+});
 const stops: (() => Promise<void>)[] = [];
 
 function explainDiscordError(err: unknown) {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { deadlineOf, normalizeExtraction } from '../src/vsa/opps/importer.ts';
+import { deadlineOf, extractFromPage, normalizeExtraction } from '../src/vsa/opps/importer.ts';
+import type { LLMProvider } from '../src/hsa/llm/provider.ts';
 import { formatWIB } from '../src/vsa/shared/time.ts';
 
 const NOW = new Date('2026-11-02T03:00:00Z');
@@ -47,5 +48,27 @@ describe('normalisasi hasil baca halaman lomba', () => {
     expect(ok.ok && ok.data.guidebookLink).toBe('https://lomba.id/juknis.pdf');
     const bad = normalizeExtraction({ ...base, guidebookUrl: 'http://lomba.id/juknis.pdf' }, NOW);
     expect(bad.ok && bad.data.guidebookLink).toBeNull();
+  });
+  test('halaman daftar banyak lomba (kind: daftar) mengekstrak item aktif', async () => {
+    const fakeLlm: LLMProvider = {
+      enabled: true,
+      async chat() {
+        return JSON.stringify({
+          isOpportunity: true,
+          kind: 'daftar',
+          items: [
+            { kind: 'lomba', title: 'TEO 2027', organizer: 'Thamrin', deadline: '2027-03-15', level: 'SMA/SMK', tags: ['bisnis'], summary: 'Olimpiade ekonomi SMA.', fee: 'berbayar', link: 'https://teo.example/reg', guidebookUrl: 'https://teo.example/guide.pdf' },
+            { kind: 'lomba', title: 'Lomba Tutup', organizer: 'X', deadline: '2026-10-01', level: 'SMA/SMK', tags: ['umum'], summary: 'Sudah tutup.' },
+          ],
+        });
+      },
+      async vision() { return ''; },
+      usage() { return { calls: 0, promptTokens: 0, completionTokens: 0 }; },
+    };
+    const r = await extractFromPage(fakeLlm, { url: 'https://portal.example/competitions', title: 'Portal', text: '...' }, NOW);
+    expect(r.ok).toBe(true);
+    if (!r.ok || r.kind !== 'list') return;
+    expect(r.items).toHaveLength(1);
+    expect(r.items[0]).toMatchObject({ title: 'TEO 2027', link: 'https://teo.example/reg', guidebookLink: 'https://teo.example/guide.pdf' });
   });
 });

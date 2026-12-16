@@ -16,9 +16,23 @@ export interface PageReader {
   feed(url: string): Promise<{ title: string; link: string; summary: string }[]>;
 }
 
+const ExtractedItem = z.object({
+  isOpportunity: z.boolean().default(true),
+  kind: z.enum(['lomba', 'beasiswa', 'lainnya']).catch('lomba'),
+  title: z.string().default(''),
+  organizer: z.string().nullish(),
+  deadline: z.string().nullish(),
+  level: z.string().nullish(),
+  tags: z.array(z.string()).catch([]),
+  summary: z.string().default(''),
+  fee: z.string().nullish(),
+  link: z.string().nullish(),
+  guidebookUrl: z.string().nullish(),
+});
+
 const Extracted = z.object({
   isOpportunity: z.boolean(),
-  kind: z.enum(['lomba', 'beasiswa', 'lainnya']).catch('lainnya'),
+  kind: z.enum(['lomba', 'beasiswa', 'daftar', 'lainnya']).catch('lainnya'),
   title: z.string().default(''),
   organizer: z.string().nullish(),
   deadline: z.string().nullish(),
@@ -27,8 +41,9 @@ const Extracted = z.object({
   summary: z.string().default(''),
   fee: z.string().nullish(),
   guidebookUrl: z.string().nullish(),
+  items: z.array(ExtractedItem).optional(),
 });
-export type ExtractedOpportunity = z.infer<typeof Extracted>;
+export type ExtractedOpportunity = z.infer<typeof ExtractedItem>;
 
 const clean = (s: string | null | undefined, max: number) => (s ? sanitize(s.replace(/\s+/g, ' ').trim()).slice(0, max) : '');
 
@@ -87,7 +102,7 @@ export async function importPosterAsDraft(
   input: { image: { data: Uint8Array; mimeType: string }; groupId: string; addedBy: string; fallbackLink: string; now: Date },
 ): Promise<{ ok: true; doc: OpportunityDoc } | { ok: false; reason: string }> {
   if (!llm.enabled) return { ok: false, reason: 'pembaca AI belum aktif' };
-  const x = await visionJson(llm, Extracted.extend({ link: z.string().nullish() }), opportunityImagePrompt(formatWIB(input.now)), input.image);
+  const x = await visionJson(llm, ExtractedItem.extend({ link: z.string().nullish() }), opportunityImagePrompt(formatWIB(input.now)), input.image);
   if (!x) return { ok: false, reason: 'tulisan di gambar tidak terbaca' };
   const n = normalizeExtraction(x, input.now);
   if (!n.ok) return n;
@@ -99,23 +114,35 @@ export async function importPosterAsDraft(
 
 export async function extractFromPage(llm: LLMProvider, page: { url: string; title: string; text: string; guidebookUrl?: string | null }, now: Date) {
   if (!llm.enabled) return { ok: false as const, reason: 'pembaca AI belum aktif' };
-  const x = await chatJson(llm, Extracted, opportunityPrompt({ url: page.url, title: page.title, text: page.text, todayWIB: formatWIB(now) }), { maxTokens: 500 });
+  const x = await chatJson(llm, Extracted, opportunityPrompt({ url: page.url, title: page.title, text: page.text, todayWIB: formatWIB(now) }), { maxTokens: 1500 });
   if (!x) return { ok: false as const, reason: 'isi halaman tidak bisa dibaca' };
-  const n = normalizeExtraction(x, now);
+  if (x.isOpportunity && x.kind === 'daftar' && x.items?.length) {
+    const items: NormalizedOpp[] = [];
+    for (const raw of x.items) {
+      const n = normalizeExtraction({ ...raw, isOpportunity: true }, now);
+      if (!n.ok) continue;
+      const itemLink = raw.link && /^https:\/\/[^\s]+$/.test(raw.link) ? raw.link.slice(0, 300) : page.url;
+      items.push({ ...n.data, link: itemLink });
+    }
+    if (!items.length) return { ok: false as const, reason: 'tidak ada lomba aktif dengan deadline jelas di halaman ini' };
+    return { ok: true as const, kind: 'list' as const, items };
+  }
+  if (x.kind === 'daftar') return { ok: false as const, reason: 'halaman ini berisi daftar lomba tapi tidak ada item yang terbaca' };
+  const n = normalizeExtraction({ ...x, kind: x.kind as 'lomba' | 'beasiswa' | 'lainnya' }, now);
   if (!n.ok) return n;
   const guidebookLink = n.data.guidebookLink ?? (page.guidebookUrl && /^https:\/\/[^\s]+$/.test(page.guidebookUrl) ? page.guidebookUrl.slice(0, 300) : null);
-  return { ok: true as const, data: { ...n.data, link: page.url, guidebookLink } };
+  return { ok: true as const, kind: 'single' as const, data: { ...n.data, link: page.url, guidebookLink } };
 }
 
 /**
  * Link dari pengurus/siswa → draf (belum tampil) untuk disetujui pengurus.
- * Mengembalikan draf, atau alasan kalau tidak bisa dibuat.
+ * Mengembalikan draf (tunggal atau daftar), atau alasan kalau tidak bisa dibuat.
  */
 export async function importLinkAsDraft(
   llm: LLMProvider,
   reader: PageReader,
   input: { url: string; groupId: string; addedBy: string; now: Date },
-): Promise<{ ok: true; doc: OpportunityDoc; duplicate: boolean } | { ok: false; reason: string }> {
+): Promise<{ ok: true; doc: OpportunityDoc; duplicate: boolean } | { ok: true; docs: OpportunityDoc[] } | { ok: false; reason: string }> {
   const existing = await OpportunityModel.findOne({ link: input.url, groupId: { $in: [null, input.groupId] }, draft: { $ne: true } }).lean<OpportunityDoc>();
   if (existing) return { ok: true, doc: existing, duplicate: true };
   let page;
@@ -126,6 +153,23 @@ export async function importLinkAsDraft(
   }
   const r = await extractFromPage(llm, page, input.now);
   if (!r.ok) return r;
+  if (r.kind === 'list') {
+    const docs: OpportunityDoc[] = [];
+    for (const item of r.items.slice(0, 12)) {
+      const tag = Math.random().toString(36).slice(2, 8);
+      const created = await OpportunityModel.create({
+        ...item,
+        title: `[draf ${tag}] ${item.title}`.slice(0, 160),
+        groupId: input.groupId,
+        addedBy: input.addedBy,
+        draft: true,
+        source: 'link',
+        sponsored: false,
+      });
+      docs.push(created.toObject() as OpportunityDoc);
+    }
+    return { ok: true, docs };
+  }
   // Selalu dokumen baru (judul draf diberi penanda acak) — draf yang sedang ditinjau pengurus tidak bisa ditimpa.
   const tag = Math.random().toString(36).slice(2, 8);
   const created = await OpportunityModel.create({
@@ -195,7 +239,7 @@ export async function importFeeds(llm: LLMProvider, reader: PageReader, targets:
         const r = await extractFromPage(llm, { ...page, text: `${item.summary}\n${page.text}`.slice(0, 12_000) }, now);
         // Data feed hanya MENAMBAH: lomba yang sudah ada (link/judul sama) tidak pernah ditimpa isi dari internet.
         // Cek duplikat hanya dalam lingkup yang sama — info kelas lain tidak memblokir info global / kelas ini.
-        if (r.ok && !(await OpportunityModel.exists({ groupId: t.groupId, $or: [{ link: r.data.link }, { title: r.data.title }] }))) {
+        if (r.ok && r.kind === 'single' && !(await OpportunityModel.exists({ groupId: t.groupId, $or: [{ link: r.data.link }, { title: r.data.title }] }))) {
           const res = await OpportunityModel.updateOne(
             { link: r.data.link, groupId: t.groupId },
             { $setOnInsert: { ...r.data, groupId: t.groupId, sourceId: t.sourceId, addedBy: `feed:${host}`, source: `feed:${host}`, draft: false, sponsored: false } },

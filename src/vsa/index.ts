@@ -54,6 +54,8 @@ export interface CoreDeps {
   sheetLinker?: SheetLinker;
   /** Feed tambahan operator (env LOMBA_FEEDS) — ikut katalog sumber lomba. */
   lombaFeeds?: string[];
+  /** Kirim pesan progres instan (mis. status sedang crawling) sebelum proses panjang selesai. */
+  notify?: (platform: Platform, msg: OutgoingMessage) => Promise<void>;
 }
 
 export function createCore(llm: LLMProvider, deps: CoreDeps = {}): Core {
@@ -155,7 +157,7 @@ export function createCore(llm: LLMProvider, deps: CoreDeps = {}): Core {
         }
         const remind = await handleReminderRequest(msg, group);
         if (remind) return remind;
-        const oppLink = await handleOppLink(llm, deps.reader, msg, group);
+        const oppLink = await handleOppLink(llm, deps.reader, msg, group, deps.notify);
         if (oppLink) return oppLink;
         return answerQuestion(llm, { ...msg, mentionsBot: true }, group);
       }

@@ -61,25 +61,26 @@ function oppCard(o: OpportunityDoc): Card {
       { name: 'Tag', value: o.tags.join(', ') || '—', inline: true },
       ...(o.fee ? [{ name: 'Biaya', value: o.fee, inline: true }] : []),
       { name: 'Info', value: o.link },
+      ...(o.guidebookLink ? [{ name: 'Guidebook / Juknis', value: o.guidebookLink }] : []),
     ],
     footer,
   };
 }
 
 const LINK_RE = /https:\/\/[^\s<>"']+/i;
-const OPP_WORDS = /\b(lomba|kompetisi|olimpiade|olim|hackathon|beasiswa|lks|challenge|competition|ctf|festival|sayembara)\b/i;
+const OPP_WORDS = /\b(lomba|kompetisi|olimpiade|olim|hackathon|beasiswa|lks|challenge|competition|ctf|festival|sayembara|guidebook|rulebook|juknis)\b/i;
 /** Maks baca link per kelas per jam (cegah spam & biaya). */
 const LINK_IMPORTS_PER_HOUR = 5;
 const recentImports = new Map<string, number[]>();
 
-/** "@MIC ada lomba nih https://…" atau link lomba di channel info lomba → draf untuk disetujui pengurus. */
+/** "@MIC ada lomba nih https://…" atau link lomba di channel info lomba / DM → draf untuk disetujui pengurus. */
 export async function handleOppLink(llm: LLMProvider, reader: PageReader | undefined, msg: IncomingMessage, group: GroupDoc): Promise<OutgoingMessage[] | null> {
   const inOpps = msg.channelId === group.oppsChannelId;
   const poster = msg.attachments.find((a) => (a.contentType ?? '').startsWith('image/') && (a.size ?? 0) <= 10 * 1024 * 1024);
   const url = msg.text.match(LINK_RE)?.[0]?.replace(/[).,!?]+$/, '');
-  // Poster / screenshot di #info-lomba, atau dikirim sambil tag aku + kata "lomba".
-  const wantsPoster = poster && !url && (inOpps || (msg.mentionsBot && OPP_WORDS.test(msg.text)));
-  if (!wantsPoster && (!reader || !url || !OPP_WORDS.test(msg.text) || (!msg.mentionsBot && !inOpps))) return null;
+  // Poster / screenshot di #info-lomba, atau dikirim sambil tag aku / DM + kata "lomba".
+  const wantsPoster = poster && !url && (inOpps || ((msg.mentionsBot || msg.isDirect) && OPP_WORDS.test(msg.text)));
+  if (!wantsPoster && (!reader || !url || !OPP_WORDS.test(msg.text) || (!msg.mentionsBot && !inOpps && !msg.isDirect))) return null;
   const to = { kind: 'channel' as const, channelId: msg.channelId, replyTo: msg.id };
   const t = Date.now();
   const recent = (recentImports.get(group.groupId) ?? []).filter((x) => t - x < 3600_000);

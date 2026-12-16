@@ -10,8 +10,8 @@ import { sanitize } from '../shared/types.ts';
 // Jaringan tidak dipanggil langsung di core — adapter memberi `PageReader` (lihat src/tools/web.ts).
 
 export interface PageReader {
-  /** Baca halaman (aman dari SSRF) → judul + teks polos. */
-  page(url: string): Promise<{ url: string; title: string; text: string }>;
+  /** Baca halaman (aman dari SSRF) → judul + teks polos (+ opsional link guidebook). */
+  page(url: string): Promise<{ url: string; title: string; text: string; guidebookUrl?: string | null }>;
   /** Baca feed RSS/Atom → item. */
   feed(url: string): Promise<{ title: string; link: string; summary: string }[]>;
 }
@@ -26,6 +26,7 @@ const Extracted = z.object({
   tags: z.array(z.string()).catch([]),
   summary: z.string().default(''),
   fee: z.string().nullish(),
+  guidebookUrl: z.string().nullish(),
 });
 export type ExtractedOpportunity = z.infer<typeof Extracted>;
 
@@ -58,10 +59,11 @@ export function normalizeExtraction(x: ExtractedOpportunity, now: Date): { ok: t
       organizer: clean(x.organizer, 80) || '-',
       deadline,
       tags: tags.length ? tags : ['umum'],
-      description: clean(x.summary, 200),
+      description: clean(x.summary, 350),
       kind: x.kind,
       fee: x.fee === 'gratis' || x.fee === 'berbayar' ? x.fee : null,
       level: x.level ? clean(x.level, 20) : 'SMA/SMK',
+      guidebookLink: x.guidebookUrl && /^https:\/\/[^\s]+$/.test(x.guidebookUrl) ? x.guidebookUrl.slice(0, 300) : null,
     },
   };
 }
@@ -76,6 +78,7 @@ export interface NormalizedOpp {
   fee: string | null;
   level: string;
   link: string;
+  guidebookLink?: string | null;
 }
 
 /** Poster → draf info lomba (pengurus tetap harus menyimpan). `fallbackLink` = tautan ke pesan poster. */
@@ -94,12 +97,14 @@ export async function importPosterAsDraft(
   return { ok: true, doc: created.toObject() as OpportunityDoc };
 }
 
-export async function extractFromPage(llm: LLMProvider, page: { url: string; title: string; text: string }, now: Date) {
+export async function extractFromPage(llm: LLMProvider, page: { url: string; title: string; text: string; guidebookUrl?: string | null }, now: Date) {
   if (!llm.enabled) return { ok: false as const, reason: 'pembaca AI belum aktif' };
   const x = await chatJson(llm, Extracted, opportunityPrompt({ url: page.url, title: page.title, text: page.text, todayWIB: formatWIB(now) }), { maxTokens: 500 });
   if (!x) return { ok: false as const, reason: 'isi halaman tidak bisa dibaca' };
   const n = normalizeExtraction(x, now);
-  return n.ok ? { ok: true as const, data: { ...n.data, link: page.url } } : n;
+  if (!n.ok) return n;
+  const guidebookLink = n.data.guidebookLink ?? (page.guidebookUrl && /^https:\/\/[^\s]+$/.test(page.guidebookUrl) ? page.guidebookUrl.slice(0, 300) : null);
+  return { ok: true as const, data: { ...n.data, link: page.url, guidebookLink } };
 }
 
 /**

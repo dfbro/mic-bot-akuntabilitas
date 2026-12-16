@@ -257,6 +257,7 @@ const OpportunitySchema = new Schema(
     tags: { type: [String], default: [] },
     level: { type: String, default: 'SMA/SMK' },
     link: { type: String, required: true },
+    guidebookLink: { type: String, default: null },
     description: { type: String, default: '' },
     sponsored: { type: Boolean, default: false },
     // null = kurasi global (seed / feed otomatis); selain itu hanya untuk server yang menambahkan.

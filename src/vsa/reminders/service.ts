@@ -167,7 +167,9 @@ export async function handleReminderAction(ev: ActionEvent): Promise<Reply> {
     return declined ? { update: { text: 'oke, nggak jadi 👌', actions: [] } } : { reply: { text: 'Tawaran ini sudah dijawab.', private: true } };
   }
   const done = await ReminderModel.findOneAndUpdate({ _id: id, sentAt: null, cancelled: false }, { $set: { cancelled: true } });
-  return done ? { update: { text: `~~${r.what}~~ — pengingat dibatalkan 👌`, actions: [] } } : { reply: { text: 'Pengingat ini sudah lewat / dibatalkan.', private: true } };
+  return done
+    ? { update: { text: `~~${r.what}~~ — pengingat dibatalkan 👌`, actions: [{ id: joinId(id), label: '🙋 Aktifkan lagi', kind: 'primary' }] } }
+    : { reply: { text: 'Pengingat ini sudah lewat / dibatalkan.', private: true } };
 }
 
 async function acceptOffer(ev: ActionEvent, r: ReminderDoc, own: boolean): Promise<Reply> {
@@ -185,7 +187,17 @@ async function acceptOffer(ev: ActionEvent, r: ReminderDoc, own: boolean): Promi
 
 /** "🙋 Ingetin aku juga" — ditekan lagi = keluar. Pesannya hanya menampilkan jumlah, bukan nama. */
 async function toggleJoin(ev: ActionEvent, r: ReminderDoc, own: boolean): Promise<Reply> {
-  if (own) return { reply: { text: 'Kamu yang minta, jadi pasti ku ingetin 👍', private: true } };
+  if (r.cancelled && !r.offered && !r.sentAt && r.at > now() && own) {
+    const restored = await ReminderModel.findOneAndUpdate({ _id: r._id, cancelled: true, sentAt: null }, { $set: { cancelled: false } }, { returnDocument: 'after' }).lean<ReminderDoc>();
+    if (!restored) return { reply: { text: 'Pengingat ini sudah lewat / tidak aktif.', private: true } };
+    const group = await getGroup(r.platform as Platform, r.groupId);
+    const level = (group?.speechLevel ?? 'santai') as SpeechLevel;
+    return {
+      update: { text: liveText(restored, level), actions: liveActions(String(r._id), level, true) },
+      reply: { text: 'Pengingat diaktifkan lagi, ku ingetin sesuai jadwal 👍', private: true },
+    };
+  }
+  if (own) return { reply: { text: 'Kamu yang minta — sudah masuk daftar, pasti ku ingetin 👍', private: true } };
   if (r.offered || r.cancelled || r.sentAt || r.at <= now()) return { reply: { text: 'Pengingat ini sudah lewat / tidak aktif.', private: true } };
   if (ev.groupId && ev.groupId !== r.groupId) return { reply: { text: 'Pengingat tidak ditemukan.', private: true } };
   const uid = ev.actor.platformUserId;

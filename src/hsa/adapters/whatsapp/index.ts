@@ -276,8 +276,8 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
       }
     }
     if (r.update) {
-      // WhatsApp tidak bisa mengganti tombol → pilihan lama dinonaktifkan, hasilnya dikirim sebagai balasan.
-      if (ctx.promptId) await WaPromptModel.updateOne({ chatId: ctx.chatId, messageId: ctx.promptId }, { $set: { actions: [] } });
+      // WhatsApp tidak bisa mengganti tombol → pilihan lama dinonaktifkan hanya jika alurnya selesai.
+      if (ctx.promptId && !r.update.actions?.length) await WaPromptModel.updateOne({ chatId: ctx.chatId, messageId: ctx.promptId }, { $set: { actions: [] } });
       if (r.update.text || r.update.card || r.update.actions?.length) await sendBody(ctx.chatId, r.update, { groupId, quoteId: ctx.promptId });
     }
     if (r.reply) {
@@ -364,6 +364,9 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
         const r = await core.onForm({ ...base, groupId: prompt.groupId, formId: prompt.form.id!, values, messageId: prompt.messageId });
         await WaPromptModel.deleteOne({ _id: prompt._id });
         return applyReply(r, { ...base, groupId: prompt.groupId, chatId, replyTo: m.key.id ?? undefined });
+      }
+      if (!prompt.actions.length && /^\s*(?:\d{1,2}\s*[.)]?|[1-9]️?⃣)\s*$/u.test(choiceText)) {
+        return void (await sendBody(chatId, { text: 'Pilihan ini sudah selesai / dibatalkan 🙏' }, { groupId, quoteId: m.key.id }));
       }
       const i = matchChoice(choiceText, prompt.actions);
       if (i !== null) {

@@ -178,7 +178,7 @@ WACRM_WEBHOOK_PORT=3001
 WACRM_WEBHOOK_PATH=/webhooks/wacrm
 ```
 
-Daftarkan webhook bot (`https://<host>:<port>/webhooks/wacrm`, event `message.received`) di dashboard `wacrm`. Perbedaan dengan Discord: tombol → *balas angka*, form → balas template `Label: isi`, slash command → perintah teks (`/janji list`, `/kas rekap`, `/bantuan`).
+Daftarkan webhook bot (`https://<host>/webhooks/wacrm`, event `message.received`) di `wacrm`. Panduan lengkap setup & perilaku adapter ada di [`docs/WACRM.md`](docs/WACRM.md). Perbedaan dengan Discord: tombol → *balas angka*, form → balas template `Label: isi`, slash command → perintah teks (`/janji list`, `/kas rekap`, `/bantuan`).
 
 ## LLM: OpenRouter atau Hermes (profil terpisah)
 

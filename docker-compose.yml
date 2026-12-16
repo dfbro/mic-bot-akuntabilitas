@@ -6,9 +6,10 @@ services:
     environment:
       MONGODB_URI: mongodb://mongo:27017/mic
       TZ: Asia/Jakarta
+      WACRM_WEBHOOK_PORT: 3001
+    ports:
+      - "3001:3001"
     volumes:
-      # Sesi login WhatsApp: tetap ada walau container dibuat ulang (tidak perlu pairing lagi).
-      - wa-auth:/app/data/wa-auth
       # Laporan kas Google Sheets (opsional): buka komentar setelah file kuncinya ada.
       # - ./data/google-service-account.json:/app/data/google-service-account.json:ro
     depends_on:
@@ -33,4 +34,3 @@ services:
 
 volumes:
   mongo-data:
-  wa-auth:

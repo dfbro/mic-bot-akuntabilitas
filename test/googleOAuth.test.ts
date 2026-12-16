@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { DRIVE_FILE_SCOPE, GoogleDeviceLinker, openSecret, sealSecret } from '../src/integrations/google/oauth.ts';
+import { DRIVE_FILE_SCOPE, GoogleDeviceLinker, openSecret, sealSecret } from '../src/hsa/integrations/google/oauth.ts';
 
 const KEY = 'kunci-rahasia-uji-yang-panjangnya-lebih-dari-32-karakter';
 

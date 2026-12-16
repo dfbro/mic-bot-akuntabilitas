@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { allocatePayment, paidStatus, rateFor, type LedgerEntry } from '../src/core/kas/ledger.ts';
+import { allocatePayment, paidStatus, rateFor, type LedgerEntry } from '../src/vsa/kas/ledger.ts';
 
 const e = (period: string, amount: number, memberId = 'b'): LedgerEntry => ({ id: period, memberId, memberName: 'Budi', amount, kind: 'iuran', period, createdAt: new Date('2026-01-01') });
 

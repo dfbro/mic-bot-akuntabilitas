@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { sendAll } from '../src/adapters/sendAll.ts';
-import { typingDelayMs } from '../src/adapters/typing.ts';
-import type { OutgoingMessage } from '../src/core/types.ts';
+import { sendAll } from '../src/hsa/adapters/sendAll.ts';
+import { typingDelayMs } from '../src/hsa/adapters/typing.ts';
+import type { OutgoingMessage } from '../src/vsa/shared/types.ts';
 
 const to = (channelId: string) => ({ kind: 'channel' as const, channelId });
 

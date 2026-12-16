@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { initialStage, nextStage, stageTime } from '../src/core/billing/escalation.ts';
+import { initialStage, nextStage, stageTime } from '../src/vsa/billing/escalation.ts';
 
 const H = 3600_000;
 const deadline = new Date('2026-10-23T13:00:00Z'); // Jumat 20:00 WIB

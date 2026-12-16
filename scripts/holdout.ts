@@ -3,14 +3,14 @@
 //   bun run holdout label <file.jsonl>                    beri label di terminal (y/n/s/q), disimpan tiap jawaban
 //   bun run holdout eval <file.jsonl> [--tanpa-llm]       precision/recall alur penuh (prefilter + LLM + deadline)
 // File .jsonl berisi chat siswa — simpan di luar repo (folder data/ sudah di .gitignore).
-import { loadConfig } from '../src/config.ts';
-import { looksLikePromise } from '../src/core/promises/prefilter.ts';
-import { ExtractionSchema, MIN_CONFIDENCE, resolveDeadline } from '../src/core/promises/service.ts';
-import { anonymize, evaluate, parseWhatsAppExport, toHoldout, type HoldoutItem, type Prediction } from '../src/tools/holdout.ts';
-import { OpenRouterProvider } from '../src/llm/openrouter.ts';
-import { promisePrompt } from '../src/llm/prompts/promise.ts';
-import { parseJson } from '../src/llm/provider.ts';
-import { formatWIB } from '../src/core/time.ts';
+import { loadConfig } from '../src/hsa/config.ts';
+import { looksLikePromise } from '../src/vsa/promises/prefilter.ts';
+import { ExtractionSchema, MIN_CONFIDENCE, resolveDeadline } from '../src/vsa/promises/service.ts';
+import { anonymize, evaluate, parseWhatsAppExport, toHoldout, type HoldoutItem, type Prediction } from '../src/hsa/tools/holdout.ts';
+import { OpenRouterProvider } from '../src/hsa/llm/openrouter.ts';
+import { promisePrompt } from '../src/hsa/llm/prompts/promise.ts';
+import { parseJson } from '../src/hsa/llm/provider.ts';
+import { formatWIB } from '../src/vsa/shared/time.ts';
 
 const [cmd, a, b] = process.argv.slice(2);
 const read = async (p: string) => (await Bun.file(p).text()).split('\n').filter(Boolean).map((l) => JSON.parse(l) as HoldoutItem);

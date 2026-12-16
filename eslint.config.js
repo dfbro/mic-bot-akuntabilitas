@@ -6,10 +6,10 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['src/core/**/*.ts'],
+    files: ['src/vsa/**/*.ts'],
     rules: {
-      // Core harus netral platform (lihat CLAUDE.md).
-      'no-restricted-imports': ['error', { patterns: ['discord.js', 'discord.js/*', '@whiskeysockets/baileys', '**/adapters/**'] }],
+      // VSA slices must stay platform-neutral (no Discord/WhatsApp adapter imports).
+      'no-restricted-imports': ['error', { patterns: ['discord.js', 'discord.js/*', '**/hsa/adapters/**'] }],
     },
   },
 );

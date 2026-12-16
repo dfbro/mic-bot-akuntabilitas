@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { balance, paidStatus, periodKey, periodLabel, periodRange, reversalOf, toCsv } from '../src/core/kas/ledger.ts';
-import { recipientMatches, verifyProof } from '../src/core/kas/verify.ts';
-import type { LedgerEntry } from '../src/core/kas/ledger.ts';
+import { balance, paidStatus, periodKey, periodLabel, periodRange, reversalOf, toCsv } from '../src/vsa/kas/ledger.ts';
+import { recipientMatches, verifyProof } from '../src/vsa/kas/verify.ts';
+import type { LedgerEntry } from '../src/vsa/kas/ledger.ts';
 
 const d = (s: string) => new Date(s);
 

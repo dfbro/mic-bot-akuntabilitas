@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { isRepeatPromise, shouldAutoActivate, similarTask } from '../src/core/promises/autoActivate.ts';
+import { isRepeatPromise, shouldAutoActivate, similarTask } from '../src/vsa/promises/autoActivate.ts';
 
 const base = { source: 'llm' as const, confidence: 0.9, ownerIsAuthor: true, hasDeadline: true };
 

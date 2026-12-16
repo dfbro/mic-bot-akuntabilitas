@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { typedAnswer } from '../src/core/promises/service.ts';
-import { acceptLlmLine, askLine, autoLine, cancelledLine, confirmedLine, LABELS } from '../src/core/promises/voice.ts';
+import { typedAnswer } from '../src/vsa/promises/service.ts';
+import { acceptLlmLine, askLine, autoLine, cancelledLine, confirmedLine, LABELS } from '../src/vsa/promises/voice.ts';
 
 const WHO = '{{@u1}}';
 const LAUGH = /haha|hehe|wkwk|😆|👀|🔥|🙈/i;

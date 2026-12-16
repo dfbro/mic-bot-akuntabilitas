@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
-import { hamming, perceptualHash, SIMILAR_MAX_DISTANCE } from '../src/core/kas/phash.ts';
+import { hamming, perceptualHash, SIMILAR_MAX_DISTANCE } from '../src/vsa/kas/phash.ts';
 
 // Gambar sintetis mirip struk transfer: latar terang, blok-blok "teks" gelap di posisi acak (seed tetap).
 function receipt(seed: number, w = 360, h = 720): Uint8Array {

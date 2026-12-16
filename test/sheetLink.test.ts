@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { linkSteps, ownerStillAllowed, startButton } from '../src/core/kas/sheetLink.ts';
-import type { GroupDoc } from '../src/db/models.ts';
+import { linkSteps, ownerStillAllowed, startButton } from '../src/vsa/kas/sheetLink.ts';
+import type { GroupDoc } from '../src/hsa/db/models.ts';
 
 const group = (kas: Record<string, unknown>, roles: Record<string, string[]> = {}) => ({ roles: { ketua: [], bendahara: [], sekretaris: [], ...roles }, kas: { reviewerIds: [], ...kas } }) as unknown as GroupDoc;
 

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { z } from 'zod';
-import type { LLMEndpoint } from '../src/config.ts';
-import { OpenRouterProvider } from '../src/llm/openrouter.ts';
-import { parseJson } from '../src/llm/provider.ts';
+import type { LLMEndpoint } from '../src/hsa/config.ts';
+import { OpenRouterProvider } from '../src/hsa/llm/openrouter.ts';
+import { parseJson } from '../src/hsa/llm/provider.ts';
 
 describe('parseJson', () => {
   const S = z.object({ tanggal: z.string(), nominal: z.number() });

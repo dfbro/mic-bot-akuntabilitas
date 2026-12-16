@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mention, renderTokens, sanitize } from '../src/core/types.ts';
+import { mention, renderTokens, sanitize } from '../src/vsa/shared/types.ts';
 
 test('teks user tidak bisa menyelipkan token mention', () => {
   const users: string[] = [];

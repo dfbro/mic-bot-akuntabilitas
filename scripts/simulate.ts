@@ -1,14 +1,14 @@
 // Simulasi end-to-end core + MongoDB tanpa Discord. Jalankan: bun simulate
 // Pakai database terpisah (mic_sim) yang dihapus di awal.
 import mongoose from 'mongoose';
-import { loadConfig } from '../src/config.ts';
-import { createCore } from '../src/core/index.ts';
-import { seedOpportunities } from '../src/core/opps/service.ts';
-import { Clock, formatWIB, setClock } from '../src/core/time.ts';
-import type { Context, IncomingMessage, Member, MessageBody, OutgoingMessage, Reply } from '../src/core/types.ts';
-import { connectDb } from '../src/db/connect.ts';
-import { disabledLLM } from '../src/llm/provider.ts';
-import { OpenRouterProvider } from '../src/llm/openrouter.ts';
+import { loadConfig } from '../src/hsa/config.ts';
+import { createCore } from '../src/vsa/index.ts';
+import { seedOpportunities } from '../src/vsa/opps/service.ts';
+import { Clock, formatWIB, setClock } from '../src/vsa/shared/time.ts';
+import type { Context, IncomingMessage, Member, MessageBody, OutgoingMessage, Reply } from '../src/vsa/shared/types.ts';
+import { connectDb } from '../src/hsa/db/connect.ts';
+import { disabledLLM } from '../src/hsa/llm/provider.ts';
+import { OpenRouterProvider } from '../src/hsa/llm/openrouter.ts';
 
 class FakeClock extends Clock {
   constructor(public t: Date) {
@@ -250,8 +250,8 @@ step('Ketua: /kas keluar 7000 beli spidol');
 printReply(await core.onCommand({ ...ctx(ketua, CH, true), name: 'kas.keluar', options: { nominal: 7000, keperluan: 'beli spidol' } }));
 step('Sinkron Google Sheet (isi tab yang akan ditulis)');
 {
-  const { syncKasSheet } = await import('../src/jobs/kasSheets.ts');
-  const { GroupModel } = await import('../src/db/models.ts');
+  const { syncKasSheet } = await import('../src/hsa/jobs/kasSheets.ts');
+  const { GroupModel } = await import('../src/hsa/db/models.ts');
   await GroupModel.updateOne({ groupId: G }, { $set: { 'kas.sheetId': 'sheet-uji' } });
   const g = await GroupModel.findOne({ groupId: G }).lean();
   const fake = { readMarker: async () => null, publicAccess: async () => 'private', writeTabs: async (_id: string, tabs: { title: string; rows: unknown[][] }[]) => {

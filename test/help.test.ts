@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { HELP_WORDS, helpText } from '../src/core/help.ts';
+import { HELP_WORDS, helpText } from '../src/vsa/shared/help.ts';
 
 describe('panduan /bantuan', () => {
   test('anggota: fitur utama lewat obrolan, tanpa bagian pengurus', () => {

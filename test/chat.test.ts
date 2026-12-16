@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { fallbackAnswer, looksLikeQuestion, topicsOf } from '../src/core/chat/ask.ts';
-import { detectMood, graverMood, tidyReply } from '../src/core/chat/mood.ts';
+import { fallbackAnswer, looksLikeQuestion, topicsOf } from '../src/vsa/chat/ask.ts';
+import { detectMood, graverMood, tidyReply } from '../src/vsa/chat/mood.ts';
 
 describe('membaca suasana', () => {
   test('obrolan biasa / bercanda → santai', () => {

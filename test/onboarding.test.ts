@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { majorsInClassName, parseClassName, parseKas, parseMajors } from '../src/core/onboarding/parse.ts';
-import { relevance } from '../src/core/opps/relevance.ts';
+import { majorsInClassName, parseClassName, parseKas, parseMajors } from '../src/vsa/onboarding/parse.ts';
+import { relevance } from '../src/vsa/opps/relevance.ts';
 
 describe('jawaban wawancara: nama kelas', () => {
   test('ambil nama kelas dari kalimat santai', () => {

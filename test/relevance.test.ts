@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { relevance, pickNextOpportunity } from '../src/core/opps/relevance.ts';
+import { relevance, pickNextOpportunity } from '../src/vsa/opps/relevance.ts';
 
 const NOW = new Date('2026-10-22T03:00:00Z');
 const day = (n: number) => new Date(NOW.getTime() + n * 86400_000);

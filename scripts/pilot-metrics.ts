@@ -1,9 +1,9 @@
 // Metrik pilot per kelas: bun run pilot:metrics [--dari 2026-11-01] [--sampai 2026-11-30]
 // Kelas = kontrolnya sendiri: minggu "diam" (baseline, shadow) vs minggu aktif (lihat docs/PILOT.md).
-import { loadConfig } from '../src/config.ts';
-import { pilotMetrics } from '../src/core/pilot/metrics.ts';
-import { connectDb, disconnectDb } from '../src/db/connect.ts';
-import { DowntimeModel, GroupModel, KasProofModel, LlmUsageModel, PromiseModel } from '../src/db/models.ts';
+import { loadConfig } from '../src/hsa/config.ts';
+import { pilotMetrics } from '../src/vsa/pilot/metrics.ts';
+import { connectDb, disconnectDb } from '../src/hsa/db/connect.ts';
+import { DowntimeModel, GroupModel, KasProofModel, LlmUsageModel, PromiseModel } from '../src/hsa/db/models.ts';
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(name);

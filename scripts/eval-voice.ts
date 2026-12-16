@@ -3,14 +3,14 @@
 // Dipakai untuk menyetel prompt di src/llm/prompts/{persona,promise,ask}.ts.
 
 import { z } from 'zod';
-import { loadConfig } from '../src/config.ts';
-import { detectMood, graverMood, tidyReply } from '../src/core/chat/mood.ts';
-import { acceptLlmLine } from '../src/core/promises/voice.ts';
-import { OpenRouterProvider } from '../src/llm/openrouter.ts';
-import { askPrompt } from '../src/llm/prompts/ask.ts';
-import type { Level } from '../src/llm/prompts/persona.ts';
-import { promisePrompt } from '../src/llm/prompts/promise.ts';
-import { parseJson } from '../src/llm/provider.ts';
+import { loadConfig } from '../src/hsa/config.ts';
+import { detectMood, graverMood, tidyReply } from '../src/vsa/chat/mood.ts';
+import { acceptLlmLine } from '../src/vsa/promises/voice.ts';
+import { OpenRouterProvider } from '../src/hsa/llm/openrouter.ts';
+import { askPrompt } from '../src/hsa/llm/prompts/ask.ts';
+import type { Level } from '../src/hsa/llm/prompts/persona.ts';
+import { promisePrompt } from '../src/hsa/llm/prompts/promise.ts';
+import { parseJson } from '../src/hsa/llm/provider.ts';
 
 const llm = OpenRouterProvider.fromConfig(loadConfig());
 if (!llm.enabled) throw new Error('Isi OPENROUTER_API_KEY dulu');

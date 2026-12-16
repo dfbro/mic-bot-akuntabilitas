@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { formatRequests, PROTECT_NOTE, SheetsClient, signedAssertion } from '../src/integrations/google/sheets.ts';
+import { formatRequests, PROTECT_NOTE, SheetsClient, signedAssertion } from '../src/hsa/integrations/google/sheets.ts';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const sa = { client_email: 'mic-bot@proyek.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString() };

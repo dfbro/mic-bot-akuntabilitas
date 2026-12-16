@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { deadlineOf, normalizeExtraction } from '../src/core/opps/importer.ts';
-import { formatWIB } from '../src/core/time.ts';
+import { deadlineOf, normalizeExtraction } from '../src/vsa/opps/importer.ts';
+import { formatWIB } from '../src/vsa/shared/time.ts';
 
 const NOW = new Date('2026-11-02T03:00:00Z');
 const base = { isOpportunity: true, kind: 'lomba' as const, title: 'Lomba Web Kampus X 2026', organizer: 'Himatif X', deadline: '2026-11-30', level: 'SMA/SMK', tags: ['web', 'RPL', 'bukan-tag'], summary: 'Lomba desain & pengembangan web untuk siswa SMA/SMK.', fee: 'gratis' };

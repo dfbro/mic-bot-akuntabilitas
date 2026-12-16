@@ -1,27 +1,28 @@
-import { createDiscordAdapter } from './src/adapters/discord/index.ts';
-import { routeSender } from './src/adapters/router.ts';
-import { createWhatsAppAdapter } from './src/adapters/whatsapp/index.ts';
-import { discordOptions, loadConfig } from './src/config.ts';
-import { createCore } from './src/core/index.ts';
-import { seedOpportunities } from './src/core/opps/service.ts';
-import { Clock, now, setClock } from './src/core/time.ts';
-import type { Platform, Sender } from './src/core/types.ts';
-import { connectDb, disconnectDb } from './src/db/connect.ts';
-import { recordStartup } from './src/db/health.ts';
-import { recordLlmCall } from './src/db/llmUsage.ts';
-import { OpenRouterProvider } from './src/llm/openrouter.ts';
-import { startFeedJob } from './src/jobs/feeds.ts';
-import { startKasSheetJob } from './src/jobs/kasSheets.ts';
-import { loadServiceAccount, SheetsClient } from './src/integrations/google/sheets.ts';
-import { GoogleDeviceLinker } from './src/integrations/google/oauth.ts';
-import { startSheetLinkJob } from './src/jobs/sheetLinks.ts';
-import { startScheduler } from './src/scheduler/index.ts';
-import { webReader } from './src/tools/reader.ts';
+import { createDiscordAdapter } from './src/hsa/adapters/discord/index.ts';
+import { routeSender } from './src/hsa/adapters/router.ts';
+import { createWacrmAdapter } from './src/hsa/adapters/wacrm/index.ts';
+import { discordOptions, loadConfig, wacrmOptions } from './src/hsa/config.ts';
+import { connectDb, disconnectDb } from './src/hsa/db/connect.ts';
+import { recordStartup } from './src/hsa/db/health.ts';
+import { recordLlmCall } from './src/hsa/db/llmUsage.ts';
+import { GoogleDeviceLinker } from './src/hsa/integrations/google/oauth.ts';
+import { loadServiceAccount, SheetsClient } from './src/hsa/integrations/google/sheets.ts';
+import { startFeedJob } from './src/hsa/jobs/feeds.ts';
+import { startKasSheetJob } from './src/hsa/jobs/kasSheets.ts';
+import { startSheetLinkJob } from './src/hsa/jobs/sheetLinks.ts';
+import { OpenRouterProvider } from './src/hsa/llm/openrouter.ts';
+import { startScheduler } from './src/hsa/scheduler/index.ts';
+import { webReader } from './src/hsa/tools/reader.ts';
+import { createCore } from './src/vsa/index.ts';
+import { seedOpportunities } from './src/vsa/opps/service.ts';
+import { Clock, now, setClock } from './src/vsa/shared/time.ts';
+import type { Platform, Sender } from './src/vsa/shared/types.ts';
 
 const config = loadConfig();
 const discord = discordOptions(config);
-if (!discord && !config.whatsapp.enabled) {
-  console.error('[app] Tidak ada platform aktif. Isi DISCORD_TOKEN dan/atau WHATSAPP_ENABLED=true di .env.');
+const wacrm = wacrmOptions(config);
+if (!discord && !wacrm) {
+  console.error('[app] Tidak ada platform aktif. Isi DISCORD_TOKEN dan/atau WACRM_BASE_URL + WACRM_API_KEY di .env.');
   process.exit(1);
 }
 setClock(new Clock(config.demoTimeScale));
@@ -74,14 +75,14 @@ if (discord) {
   }
 }
 
-if (config.whatsapp.enabled) {
-  const adapter = createWhatsAppAdapter(core, config.whatsapp);
+if (wacrm) {
+  const adapter = createWacrmAdapter(core, wacrm);
   try {
     await adapter.start();
     senders.whatsapp = adapter.sender;
     stops.push(adapter.stop);
   } catch (err) {
-    console.error('[whatsapp] gagal mulai:', err instanceof Error ? err.message : err);
+    console.error('[wacrm] gagal mulai:', err instanceof Error ? err.message : err);
   }
 }
 

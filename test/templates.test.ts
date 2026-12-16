@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { billingText, TEMPLATES } from '../src/core/billing/templates.ts';
+import { billingText, TEMPLATES } from '../src/vsa/billing/templates.ts';
 
 const vars = { nama: '{{@u1}}', tugas: 'bikin PPT', deadline: 'Jumat, 23 Okt 20:00 WIB' };
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { inQuietHours } from '../src/core/quiet.ts';
+import { inQuietHours } from '../src/vsa/shared/quiet.ts';
 
 const wib = (h: number, m = 0) => new Date(Date.UTC(2026, 9, 27, h - 7, m));
 

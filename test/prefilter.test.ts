@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { heuristicExtract, looksLikePromise } from '../src/core/promises/prefilter.ts';
+import { heuristicExtract, looksLikePromise } from '../src/vsa/promises/prefilter.ts';
 
 describe('prefilter janji', () => {
   test('lolos untuk kalimat janji', () => {

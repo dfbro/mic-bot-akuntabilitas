@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { catalog, customSourceId, isEnabled, visibleTo } from '../src/core/opps/sources.ts';
+import { catalog, customSourceId, isEnabled, visibleTo } from '../src/vsa/opps/sources.ts';
 
 const g = { groupId: 'A', lombaSources: { disabled: ['indbeasiswa'], custom: [] } } as never;
 

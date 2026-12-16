@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { detectReminderOffer, looksLikeReminderRequest, parseReminderRequest } from '../src/core/reminders/parse.ts';
-import { deliveryMessages, MAX_SUBSCRIBERS } from '../src/core/reminders/service.ts';
-import { formatWIB } from '../src/core/time.ts';
+import { detectReminderOffer, looksLikeReminderRequest, parseReminderRequest } from '../src/vsa/reminders/parse.ts';
+import { deliveryMessages, MAX_SUBSCRIBERS } from '../src/vsa/reminders/service.ts';
+import { formatWIB } from '../src/vsa/shared/time.ts';
 
 // Senin, 2 Nov 2026 19:00 WIB
 const NOW = new Date('2026-11-02T12:00:00Z');

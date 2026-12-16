@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { parseRelativeDate } from '../src/core/promises/dateParser.ts';
-import { formatWIB } from '../src/core/time.ts';
+import { parseRelativeDate } from '../src/vsa/promises/dateParser.ts';
+import { formatWIB } from '../src/vsa/shared/time.ts';
 
 // Kamis, 22 Oktober 2026, 10:00 WIB
 const NOW = new Date('2026-10-22T03:00:00Z');

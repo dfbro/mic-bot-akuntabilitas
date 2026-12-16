@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { can, rolesOf } from '../src/core/team/roles.ts';
+import { can, rolesOf } from '../src/vsa/team/roles.ts';
 
 const g = { roles: { ketua: ['k'], bendahara: ['b'], sekretaris: ['s'] }, kas: { treasurerId: 't', reviewerIds: ['r'] } } as never;
 const as = (id: string, isAdmin = false) => ({ isAdmin, actor: { platformUserId: id } });

@@ -5,7 +5,7 @@ Lomba: MIC (Moklet Idea Challenge), bidang Teknologi Digital. Tema kearifan loka
 (sungkan menegur) adalah masalahnya, *unggah-ungguh* adalah cara bot berbicara, *gotong royong / kas
 bersama* adalah praktik yang didukung.
 
-Platform pertama: **Discord**. Platform berikutnya: **WhatsApp (Baileys)** saat nomor dummy tersedia.
+Platform pertama: **Discord**. Platform WhatsApp: **wacrm** (official WhatsApp Business API CRM via REST + webhook).
 
 ## Stack
 
@@ -21,20 +21,23 @@ Platform pertama: **Discord**. Platform berikutnya: **WhatsApp (Baileys)** saat 
 
 ```
 src/
-  core/        logika bisnis. DILARANG import discord.js atau baileys di sini.
-    types.ts   IncomingMessage, OutgoingMessage, Action (netral platform)
+  vsa/         Vertical Slice Architecture (logika bisnis per fitur, netral platform). DILARANG import discord.js atau hsa/adapters.
+    shared/    types.ts, commands.ts, groups.ts, help.ts, quiet.ts, time.ts
     promises/  deteksi janji, konfirmasi, status
     billing/   aturan eskalasi tagihan + template unggah-ungguh
     kas/       ledger, verifikasi bukti transfer, rekap
     summary/   rangkuman obrolan
     opps/      info lomba/beasiswa + saring relevansi
-  adapters/
-    discord/   terjemahkan event Discord <-> core; render Action jadi button/embed
-    whatsapp/  (nanti) render Action jadi "balas 1/2/3"
-  llm/         interface LLMProvider { chat(), vision() }; impl openrouter.ts
-  scheduler/   loop polling tiap 60 detik ke koleksi Promise & Reminder (persisten, aman restart)
-  db/          skema Mongoose
-  config.ts    baca & validasi env (zod)
+    onboarding/, reminders/, followup/, team/, privacy/, pilot/, chat/
+    index.ts   composition root (createCore)
+  hsa/         Horizontal Slice Architecture (layer infrastruktur & adapter)
+    adapters/
+      discord/ terjemahkan event Discord <-> vsa; render Action jadi button/embed
+      wacrm/   adapter WhatsApp via wacrm API + webhook (X-Wacrm-Signature)
+    llm/       interface LLMProvider { chat(), vision() }; impl openrouter.ts
+    scheduler/ loop polling tiap 60 detik ke koleksi Promise & Reminder
+    db/        skema Mongoose
+    integrations/, jobs/, tools/, config.ts
 index.ts
 ```
 

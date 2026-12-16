@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import type { LedgerEntry } from '../src/core/kas/ledger.ts';
-import { buildKasSheet, spreadsheetIdOf } from '../src/core/kas/sheet.ts';
+import type { LedgerEntry } from '../src/vsa/kas/ledger.ts';
+import { buildKasSheet, spreadsheetIdOf } from '../src/vsa/kas/sheet.ts';
 
 const d = (s: string) => new Date(s);
 const e = (p: Partial<LedgerEntry>): LedgerEntry => ({ id: 'x', memberId: 'a', memberName: 'Ani', amount: 10000, kind: 'iuran', period: '2026-10', createdAt: d('2026-10-05T03:00:00Z'), ...p });
@@ -56,7 +56,7 @@ describe('isi Google Sheet kas', () => {
 
 describe('penanda kelas di sheet', () => {
   test('stabil & berbeda antar kelas', async () => {
-    const { sheetMarker } = await import('../src/core/kas/sheet.ts');
+    const { sheetMarker } = await import('../src/vsa/kas/sheet.ts');
     expect(sheetMarker('discord', '1')).toBe(sheetMarker('discord', '1'));
     expect(sheetMarker('discord', '1')).not.toBe(sheetMarker('discord', '2'));
   });

@@ -1,9 +1,9 @@
 // Ambil info lomba/beasiswa dari feed sekarang juga (biasanya otomatis tiap hari): bun run lomba:ambil
-import { loadConfig } from '../src/config.ts';
-import { connectDb, disconnectDb } from '../src/db/connect.ts';
-import { runFeedsOnce } from '../src/jobs/feeds.ts';
-import { OpenRouterProvider } from '../src/llm/openrouter.ts';
-import { webReader } from '../src/tools/reader.ts';
+import { loadConfig } from '../src/hsa/config.ts';
+import { connectDb, disconnectDb } from '../src/hsa/db/connect.ts';
+import { runFeedsOnce } from '../src/hsa/jobs/feeds.ts';
+import { OpenRouterProvider } from '../src/hsa/llm/openrouter.ts';
+import { webReader } from '../src/hsa/tools/reader.ts';
 
 const config = loadConfig();
 const llm = OpenRouterProvider.fromConfig(config);

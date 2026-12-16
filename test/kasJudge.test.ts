@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { acceptJokeLine, heldReplyText, judgeImage, JokeLimiter } from '../src/core/kas/judge.ts';
-import { markReaderFailed } from '../src/core/kas/verify.ts';
+import { acceptJokeLine, heldReplyText, judgeImage, JokeLimiter } from '../src/vsa/kas/judge.ts';
+import { markReaderFailed } from '../src/vsa/kas/verify.ts';
 
 describe('menilai gambar di channel kas', () => {
   test('bukti transfer yang yakin → diteruskan', () => {

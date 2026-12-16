@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { pilotMetrics, type PromiseRow } from '../src/core/pilot/metrics.ts';
+import { pilotMetrics, type PromiseRow } from '../src/vsa/pilot/metrics.ts';
 
 const d = (s: string) => new Date(s);
 const NOW = d('2026-11-10T00:00:00Z');
@@ -43,7 +43,7 @@ describe('metrik pilot', () => {
 
 describe('ekspor CSV pilot', () => {
   test('kolom cek ketua kosong & nama berbahaya dinetralkan', async () => {
-    const { promisesCsv } = await import('../src/core/pilot/service.ts');
+    const { promisesCsv } = await import('../src/vsa/pilot/service.ts');
     const csv = promisesCsv([
       { task: 'bikin PPT', owner: { platformUserId: 'u1', displayName: '=HACK()' }, deadline: d('2026-11-05T13:00:00Z'), status: 'done', doneAt: d('2026-11-05T10:00:00Z'), shadow: true, autoActivated: false, createdAt: d('2026-11-01T03:00:00Z') },
     ]);

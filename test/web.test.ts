@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { FetchRefused, htmlToText, isBlockedAddress, parseFeed, safeFetch } from '../src/tools/web.ts';
+import { FetchRefused, htmlToText, isBlockedAddress, parseFeed, safeFetch } from '../src/hsa/tools/web.ts';
 
 describe('cegah SSRF', () => {
   test.each([
@@ -23,7 +23,7 @@ describe('cegah SSRF', () => {
 
 describe('cek DNS sebelum koneksi (tidak hanya lewat hook lookup)', () => {
   test('domain yang mengarah ke loopback ditolak oleh pengecekan awal', async () => {
-    const { assertResolvesPublic } = await import('../src/tools/web.ts');
+    const { assertResolvesPublic } = await import('../src/hsa/tools/web.ts');
     await expect(assertResolvesPublic('localtest.me')).rejects.toBeInstanceOf(FetchRefused);
     await expect(assertResolvesPublic('127.0.0.1')).rejects.toBeInstanceOf(FetchRefused);
   });

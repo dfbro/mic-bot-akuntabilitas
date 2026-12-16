@@ -46,7 +46,7 @@ Scope yang dipakai: `janji`, `kas`, `lomba`, `obrolan`, `setup`, `pengaturan`, `
 
 ## Aturan arsitektur (wajib)
 
-- `src/vsa` **dilarang** import `discord.js` / `**/hsa/adapters/**` — ESLint akan gagal.
+- `src/vsa` **dilarang** import `discord.js`/`baileys`/`**/hsa/adapters/**` — ESLint akan gagal.
 - Core menerima `IncomingMessage` dan mengembalikan `OutgoingMessage[]`/`Reply`; adapter yang mengirim.
 - Tombol = `Action { id, label, kind }`, form = `Form`. Jangan pakai komponen khusus Discord di core.
 - Prompt LLM di `src/llm/prompts/*.ts`, output JSON divalidasi zod, gagal parse → abaikan.

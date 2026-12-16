@@ -5,7 +5,7 @@ Lomba: MIC (Moklet Idea Challenge), bidang Teknologi Digital. Tema kearifan loka
 (sungkan menegur) adalah masalahnya, *unggah-ungguh* adalah cara bot berbicara, *gotong royong / kas
 bersama* adalah praktik yang didukung.
 
-Platform pertama: **Discord**. Platform WhatsApp: **wacrm** (official WhatsApp Business API CRM via REST + webhook).
+Platform pertama: **Discord**. Platform berikutnya: **WhatsApp (Baileys)** saat nomor dummy tersedia.
 
 ## Stack
 
@@ -33,7 +33,7 @@ src/
   hsa/         Horizontal Slice Architecture (layer infrastruktur & adapter)
     adapters/
       discord/ terjemahkan event Discord <-> vsa; render Action jadi button/embed
-      wacrm/   adapter WhatsApp via wacrm API + webhook (X-Wacrm-Signature)
+      whatsapp/ adapter WhatsApp via Baileys; render Action jadi "balas 1/2/3"
     llm/       interface LLMProvider { chat(), vision() }; impl openrouter.ts
     scheduler/ loop polling tiap 60 detik ke koleksi Promise & Reminder
     db/        skema Mongoose

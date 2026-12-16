@@ -1,17 +1,13 @@
 import type { OutgoingMessage, Platform, Sender } from '../../vsa/shared/types.ts';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * Scheduler menghasilkan OutgoingMessage tanpa tahu platformnya. DM membawa `member.platform`;
- * channel wacrm berupa UUID conversation_id, nomor E.164 (+62...), atau prefix `wacrm:`;
+ * channel dikenali dari bentuk ID-nya: JID WhatsApp selalu berisi '@' (…@g.us, …@lid),
  * ID Discord berupa angka (snowflake).
  */
 export function platformOf(msg: OutgoingMessage): Platform {
   if (msg.to.kind === 'dm') return msg.to.member.platform;
-  const id = msg.to.channelId;
-  if (id.startsWith('+') || id.startsWith('wacrm:') || UUID_RE.test(id)) return 'whatsapp';
-  return 'discord';
+  return msg.to.channelId.includes('@') ? 'whatsapp' : 'discord';
 }
 
 export function routeSender(senders: Partial<Record<Platform, Sender>>): Sender {

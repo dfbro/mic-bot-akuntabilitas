@@ -16,7 +16,7 @@ Bot yang tinggal di grup kelas dan mengambil peran yang dihindari semua orang: *
 | M6 Pilot di kelas (+ kelas kontrol) | 🚧 prioritas sekarang — [`docs/PILOT.md`](docs/PILOT.md) |
 | M5 Siap demo | 🚧 paralel dengan pilot |
 | Fase 2 — Gampang diatur (panel `/pengaturan`, kas lengkap, lomba dari link/poster) | ❄️ dibekukan sampai ada data pilot |
-| Adapter WhatsApp (Baileys) | 🧪 kode ada (`src/adapters/whatsapp`), belum tersambung live — nonaktif default; pengembangan sementara di Discord |
+| Adapter WhatsApp (`wacrm`) | ✅ `src/hsa/adapters/wacrm` (REST + webhook resmi via [wacrm](https://github.com/ArnasDon/wacrm)) |
 
 Detail tiap milestone dan checklist-nya ada di [`PLAN.md`](PLAN.md) dan tab **Milestones / Issues** repo ini.
 
@@ -166,21 +166,19 @@ Untuk sekolah yang ingin sheet dibuat sendiri lalu dibagikan ke bot:
 
 Nilai ditulis apa adanya (tanpa formula). Sheet berisi nama & status bayar anggota — bagikan hanya ke pengurus.
 
-## WhatsApp (eksperimental)
+## WhatsApp (`wacrm`)
 
-Baileys = WhatsApp Web tidak resmi; pakai **nomor khusus bot**, nomornya bisa diblokir WhatsApp.
+Menggunakan [wacrm](https://github.com/ArnasDon/wacrm) (WhatsApp Business API CRM resmi) via REST `/api/v1/messages` dan webhook `message.received` bertanda tangan `X-Wacrm-Signature`.
 
+```env
+WACRM_BASE_URL=https://crm.example.com
+WACRM_API_KEY=wacrm_live_...
+WACRM_WEBHOOK_SECRET=whsec_...
+WACRM_WEBHOOK_PORT=3001
+WACRM_WEBHOOK_PATH=/webhooks/wacrm
 ```
-WHATSAPP_ENABLED=true
-WA_PHONE_NUMBER=62812xxxxxxx   # nomor bot, angka saja
-```
 
-Saat pertama jalan, log mencetak **kode pairing**. Di HP nomor bot: WhatsApp → Perangkat tertaut →
-Tautkan perangkat → "Tautkan dengan nomor telepon saja" → masukkan kode (berlaku beberapa menit;
-siapkan HP dulu sebelum menjalankan bot). Sesi tersimpan di `data/wa-auth` (rahasia, di `.gitignore`).
-
-Perbedaan dengan Discord: tombol → *balas angka*, form → balas template `Label: isi`, slash command →
-perintah teks (`/janji list`, `/kas rekap`, `/bantuan`), bukti kas boleh lewat chat pribadi ke bot.
+Daftarkan webhook bot (`https://<host>:<port>/webhooks/wacrm`, event `message.received`) di dashboard `wacrm`. Perbedaan dengan Discord: tombol → *balas angka*, form → balas template `Label: isi`, slash command → perintah teks (`/janji list`, `/kas rekap`, `/bantuan`).
 
 ## LLM: OpenRouter atau Hermes (profil terpisah)
 
@@ -221,17 +219,19 @@ Lalu isi `.env` sesuai output skrip (`LLM_BASE_URL=http://localhost:8643/v1`, `L
 - Model utama Hermes-mu mungkin tidak mendukung gambar, jadi vision (bukti transfer) bisa tetap
   lewat OpenRouter: `LLM_VISION_BASE_URL` + `LLM_VISION_API_KEY`.
 
-## Arsitektur
+## Arsitektur (HSA + VSA)
 
 ```
-Discord ──► adapters/discord ──IncomingMessage──► core ──OutgoingMessage/Reply──► adapters/discord ──► Discord
-                                                   │  (tanpa discord.js; eslint melarang import-nya)
-                         scheduler (poll 60 dtk) ──┤── db (Mongo): Promise, KasProof, Transaction (append-only), …
-                                                   └── llm (OpenAI-compatible): OpenRouter / Hermes Agent
+Discord / wacrm ──► hsa/adapters/* ──IncomingMessage──► vsa/* (slices) ──OutgoingMessage/Reply──► hsa/adapters/*
+                                                          │  (netral platform; eslint melarang import discord.js/adapters)
+                            hsa/scheduler (poll 60 dtk) ──┼── hsa/db (Mongo): Promise, KasProof, Transaction, WaPrompt…
+                                                          └── hsa/llm (OpenAI-compatible): OpenRouter / Hermes Agent
 ```
 
-- `Action { id, label, kind }` → Discord: tombol, WhatsApp nanti: "balas 1/2/3".
-- `Form` → Discord: modal.
+- **VSA (`src/vsa/`)**: slice per fitur (`promises`, `billing`, `kas`, `summary`, `opps`, `onboarding`, `reminders`, `followup`, `team`, `privacy`, `pilot`, `chat`, `shared`).
+- **HSA (`src/hsa/`)**: layer infrastruktur & adapter (`adapters/discord`, `adapters/wacrm`, `db`, `llm`, `integrations`, `jobs`, `scheduler`, `tools`, `config.ts`).
+- `Action { id, label, kind }` → Discord: tombol, `wacrm`: "balas 1/2/3".
+- `Form` → Discord: modal, `wacrm`: template `Label: isi`.
 - Mention ditulis sebagai token `{{@userId}}`; adapter yang merendernya.
 - Scheduler menyimpan tahap tagihan di DB (klaim atomik `findOneAndUpdate`), jadi aman restart
   dan tidak dobel kirim.

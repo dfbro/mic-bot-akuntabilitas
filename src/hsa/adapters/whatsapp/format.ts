@@ -117,7 +117,12 @@ function tokenize(s: string): string[] {
   return out;
 }
 
-function coerce(o: OptionSpec, raw: string, resolveUser: (token: string) => string | undefined): OptionValue | undefined | Error {
+function coerce(
+  o: OptionSpec,
+  raw: string,
+  resolveUser: (token: string) => string | undefined,
+  resolveChannel: (token: string) => string | undefined,
+): OptionValue | undefined | Error {
   switch (o.type) {
     case 'integer': {
       const n = Number(raw.replace(/[.,](?=\d{3}\b)/g, ''));
@@ -128,7 +133,7 @@ function coerce(o: OptionSpec, raw: string, resolveUser: (token: string) => stri
     case 'user':
       return resolveUser(raw) ?? new Error(`${o.name}: tag orangnya pakai @`);
     case 'channel':
-      return undefined; // WhatsApp: selalu grup ini
+      return resolveChannel(raw) ?? new Error(`${o.name}: ketik "ini" di grup tujuan atau sebut nama grupnya`);
     case 'string':
       if (o.choices && !o.choices.some((c) => c.value === raw)) return new Error(`${o.name} pilih salah satu: ${o.choices.map((c) => c.value).join(', ')}`);
       return raw;
@@ -139,7 +144,12 @@ function coerce(o: OptionSpec, raw: string, resolveUser: (token: string) => stri
  * "/kas atur 10000 bulanan" atau "/kas atur nominal:10000 periode:bulanan" → CommandInvocation.
  * Mengembalikan null kalau teks bukan perintah yang dikenal (jadi diperlakukan sebagai obrolan biasa).
  */
-export function parseCommand(text: string, specs: CommandSpec[], resolveUser: (token: string) => string | undefined = () => undefined): ParsedCommand | null {
+export function parseCommand(
+  text: string,
+  specs: CommandSpec[],
+  resolveUser: (token: string) => string | undefined = () => undefined,
+  resolveChannel: (token: string) => string | undefined = () => undefined,
+): ParsedCommand | null {
   const m = text.trim().match(/^[/!]([\p{L}-]+)(?:\s+([\s\S]*))?$/u);
   if (!m) return null;
   const spec = specs.find((s) => s.name === m[1]!.toLowerCase());
@@ -161,7 +171,7 @@ export function parseCommand(text: string, specs: CommandSpec[], resolveUser: (t
     const kv = tok.match(/^([a-z_]+)[:=]([\s\S]*)$/i);
     const opt = kv && options.find((o) => o.name === kv[1]!.toLowerCase());
     if (opt) {
-      const v = coerce(opt, kv![2]!, resolveUser);
+      const v = coerce(opt, kv![2]!, resolveUser, resolveChannel);
       if (v instanceof Error) return { error: v.message };
       out[opt.name] = v;
     } else positional.push(tok);
@@ -171,7 +181,7 @@ export function parseCommand(text: string, specs: CommandSpec[], resolveUser: (t
   for (let i = 0; i < free.length && positional.length; i++) {
     const o = free[i]!;
     const raw = o.type === 'string' && i === free.length - 1 ? positional.splice(0).join(' ') : positional.shift()!;
-    const v = coerce(o, raw, resolveUser);
+    const v = coerce(o, raw, resolveUser, resolveChannel);
     if (v instanceof Error) return { error: v.message };
     out[o.name] = v;
   }

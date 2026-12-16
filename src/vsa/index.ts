@@ -65,8 +65,9 @@ export function createCore(llm: LLMProvider, deps: CoreDeps = {}): Core {
     const existing = await getGroup(cmd.platform, cmd.groupId);
     // Kelas baru: admin server. Sudah diatur: admin atau ketua kelas.
     if (!(existing ? can(existing, cmd, 'kelola') : cmd.isAdmin)) return fail('Hanya ketua kelas atau admin server yang bisa menjalankan /setup.');
+    const hasOption = ['kelas', 'jurusan', 'tutur', 'channel_utama', 'channel_kas', 'channel_tim', 'channel_lomba'].some((k) => cmd.options[k] !== undefined);
     // Tanpa opsi → wawancara santai di channel ini (cara utama); dengan opsi → cara cepat.
-    if (!cmd.options.kelas) {
+    if (!hasOption || (!existing && !cmd.options.kelas)) {
       // Wawancara ulang menyetel ulang bendahara & tim inti kas → hanya admin (pemisahan tugas; tombol mulai juga admin-only).
       if (!cmd.isAdmin) return fail('Wawancara setup ulang hanya bisa dijalankan admin server, karena ikut mengatur ulang bendahara. Ketua bisa ubah profil kelas lewat `/setup kelas:…`.');
       const configured = Boolean(existing);
@@ -75,12 +76,13 @@ export function createCore(llm: LLMProvider, deps: CoreDeps = {}): Core {
     const tutur = cmd.options.tutur as SpeechLevel | undefined;
     // Cara cepat: hanya opsi yang diisi yang berubah (mis. ganti tutur tanpa menghapus channel kas).
     const g = await setupGroup(cmd, {
-      className: String(cmd.options.kelas),
+      className: cmd.options.kelas !== undefined ? String(cmd.options.kelas) : undefined,
       major: cmd.options.jurusan !== undefined ? String(cmd.options.jurusan) : undefined,
       speechLevel: tutur && ['santai', 'sopan', 'krama'].includes(tutur) ? tutur : undefined,
-      mainChannelId: cmd.channelId,
+      mainChannelId: (cmd.options.channel_utama as string | undefined) ?? (existing ? undefined : cmd.channelId),
       kasChannelId: cmd.options.channel_kas as string | undefined,
       oppsChannelId: cmd.options.channel_lomba as string | undefined,
+      reviewChannelId: cmd.options.channel_tim as string | undefined,
     });
     return {
       reply: {
@@ -92,6 +94,7 @@ export function createCore(llm: LLMProvider, deps: CoreDeps = {}): Core {
             { name: 'Tingkat tutur', value: g.speechLevel, inline: true },
             { name: 'Channel utama', value: channelRef(g.mainChannelId), inline: true },
             { name: 'Channel kas', value: g.kasChannelId ? channelRef(g.kasChannelId) : '—', inline: true },
+            { name: 'Admin kas (tim inti)', value: g.kas?.reviewChannelId ? channelRef(g.kas.reviewChannelId) : 'DM bendahara', inline: true },
             { name: 'Channel info lomba', value: g.oppsChannelId ? channelRef(g.oppsChannelId) : '—', inline: true },
           ],
           footer: 'Cukup ngobrol seperti biasa — kalau ada yang berjanji ("aku yang bikin PPT, Jumat jadi"), aku catat lalu ingatkan. Panduan: /bantuan',

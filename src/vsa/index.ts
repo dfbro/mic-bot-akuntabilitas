@@ -12,7 +12,7 @@ import { collectOppPosts, handleOppAction, handleOppLink, lombaAmbil, lombaList,
 import { catalog } from './opps/sources.ts';
 import { looksLikeKas } from './promises/prefilter.ts';
 import { detectPromise, handlePromiseAction, handleTypedConfirmation, handlePromiseForm, janjiList, janjiSelesai, raporKelas } from './promises/service.ts';
-import { HELP_WORDS, helpText } from './shared/help.ts';
+import { commandHelp, HELP_WORDS, helpText } from './shared/help.ts';
 import { jamTenangCommand } from './shared/quiet.ts';
 import { can } from './team/roles.ts';
 import { timHapus, timLihat, timTambah } from './team/service.ts';
@@ -105,6 +105,8 @@ export function createCore(llm: LLMProvider, deps: CoreDeps = {}): Core {
 
   const commands: Record<string, (cmd: CommandInvocation) => Promise<Reply>> = {
     bantuan: async (cmd) => {
+      const q = typeof cmd.options.perintah === 'string' ? cmd.options.perintah.trim() : '';
+      if (q) return { reply: { text: commandHelp(q, cmd.platform === 'whatsapp'), private: true } };
       const group = await getGroup(cmd.platform, cmd.groupId);
       return { reply: { text: helpText({ isAdmin: cmd.isAdmin, kasChannelId: group?.kasChannelId, textCommands: cmd.platform === 'whatsapp' }), private: true } };
     },

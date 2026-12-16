@@ -101,6 +101,8 @@ describe('perintah teks', () => {
   });
   test('/help dan /menu jadi alias /bantuan', () => {
     expect(parseCommand('/bantuan', COMMANDS)).toEqual({ name: 'bantuan', options: {} });
+    expect(parseCommand('/bantuan /setup', COMMANDS)).toEqual({ name: 'bantuan', options: { perintah: '/setup' } });
+    expect(parseCommand('/bantuan kas atur', COMMANDS)).toEqual({ name: 'bantuan', options: { perintah: 'kas atur' } });
   });
 });
 

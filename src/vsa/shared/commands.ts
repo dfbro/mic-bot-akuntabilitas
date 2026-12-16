@@ -26,7 +26,11 @@ const TUTUR = [
 ];
 
 export const COMMANDS: CommandSpec[] = [
-  { name: 'bantuan', description: 'Cara pakai MIC-Bot (singkat)' },
+  {
+    name: 'bantuan',
+    description: 'Cara pakai MIC-Bot (singkat)',
+    options: [{ name: 'perintah', description: 'Nama perintah untuk lihat detailnya, mis. setup atau kas', type: 'string' }],
+  },
   { name: 'ping', description: 'Cek bot hidup' },
   {
     name: 'setup',

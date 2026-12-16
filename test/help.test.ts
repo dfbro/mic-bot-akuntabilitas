@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { HELP_WORDS, helpText } from '../src/vsa/shared/help.ts';
+import { commandHelp, HELP_WORDS, helpText } from '../src/vsa/shared/help.ts';
 
 describe('panduan /bantuan', () => {
   test('anggota: fitur utama lewat obrolan, tanpa bagian pengurus', () => {
@@ -14,5 +14,14 @@ describe('panduan /bantuan', () => {
   });
   test.each(['@MIC bisa apa aja?', '@MIC help', 'cara pakai botnya gimana', '@MIC bantuan dong'])('%p dikenali', (s) => {
     expect(HELP_WORDS.test(s)).toBe(true);
+  });
+  test('/bantuan /setup menjelaskan opsi dan contoh /setup', () => {
+    const t = commandHelp('/setup', true);
+    for (const w of ['**/setup**', '`kelas`', '`jurusan`', '`tutur`', '`channel_kas`', 'channel_kas:ini']) expect(t).toContain(w);
+  });
+  test('/bantuan kas atur dan /bantuan perintah tidak dikenal', () => {
+    expect(commandHelp('kas atur')).toContain('**/kas atur**');
+    expect(commandHelp('kas')).toContain('`/kas rekap`');
+    expect(commandHelp('ngasal')).toContain('nggak ketemu');
   });
 });

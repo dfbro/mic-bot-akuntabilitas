@@ -1,3 +1,4 @@
+import { COMMANDS, type OptionSpec } from './commands.ts';
 import { channelRef } from './types.ts';
 
 // Panduan singkat: yang utama "cukup ngobrol"; perintah hanya cadangan. Bagian pengurus hanya untuk admin.
@@ -35,6 +36,54 @@ export function helpText(ctx: HelpContext): string {
       '• /kas sheet — laporan kas otomatis di Google Sheets (bot yang bikinin, cukup login Google); /kas keluar · /kas masuk',
     );
   }
-  if (ctx.textCommands) lines.push('', '_Di WhatsApp, perintah diketik, mis. `/janji list`._');
+  if (ctx.textCommands) lines.push('', '_Di WhatsApp, perintah diketik, mis. `/janji list` atau `/bantuan /setup` untuk detail perintah._');
+  return lines.join('\n');
+}
+
+function formatOption(o: OptionSpec): string {
+  const req = o.required ? ' _(wajib)_' : '';
+  const choices = o.choices?.length ? ` (${o.choices.map((c) => `\`${c.value}\``).join(' / ')})` : '';
+  return `• \`${o.name}\`${req} — ${o.description}${choices}`;
+}
+
+export function commandHelp(rawQuery: string, textCommands?: boolean): string {
+  const q = rawQuery.trim().replace(/^[/!]+/, '').replace(/\s+/g, ' ').toLowerCase();
+  const normalized = q === 'help' || q === 'menu' ? 'bantuan' : q;
+  const [rawCmd, rawSub] = normalized.includes('.') ? normalized.split('.', 2) : normalized.split(' ', 2);
+  const spec = COMMANDS.find((c) => c.name === rawCmd);
+  if (!spec) return `Perintah \`/${normalized}\` nggak ketemu. Ketik \`/bantuan\` buat lihat daftar perintah.`;
+
+  if (spec.subcommands?.length) {
+    if (rawSub) {
+      const sub = spec.subcommands.find((s) => s.name === rawSub);
+      if (!sub) return `Subperintah \`/${spec.name} ${rawSub}\` nggak ketemu. Pilihan: ${spec.subcommands.map((s) => `\`/${spec.name} ${s.name}\``).join(', ')}.`;
+      const lines = [`**/${spec.name} ${sub.name}** — ${sub.description}`];
+      if (sub.options?.length) lines.push('', '**Opsi:**', ...sub.options.map(formatOption));
+      return lines.join('\n');
+    }
+    const lines = [`**/${spec.name}** — ${spec.description}`, '', '**Subperintah:**'];
+    for (const sub of spec.subcommands) lines.push(`• \`/${spec.name} ${sub.name}\` — ${sub.description}`);
+    lines.push('', `_Ketik \`/bantuan /${spec.name} <subperintah>\` untuk detail opsinya._`);
+    return lines.join('\n');
+  }
+
+  const lines = [`**/${spec.name}** — ${spec.description}`];
+  if (spec.options?.length) lines.push('', '**Opsi:**', ...spec.options.map(formatOption));
+  if (spec.name === 'setup') {
+    lines.push(
+      '',
+      '**Contoh:**',
+      '• `/setup` — mulai wawancara interaktif di grup ini',
+      '• `/setup kelas:"XI RPL 2" jurusan:RPL tutur:santai`',
+    );
+    if (textCommands) {
+      lines.push(
+        '• `/setup channel_kas:ini` — jadikan grup ini tempat setor bukti kas (atau `channel_kas:"Nama Grup"`)',
+        '• `/setup channel_tim:ini` — jadikan grup ini tempat admin cek bukti kas',
+        '• `/setup channel_lomba:ini` — jadikan grup ini tempat info lomba',
+        '• `/setup channel_utama:ini` — jadikan grup ini grup obrolan utama',
+      );
+    }
+  }
   return lines.join('\n');
 }

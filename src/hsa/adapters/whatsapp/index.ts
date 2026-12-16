@@ -6,13 +6,15 @@ import makeWASocket, {
   isJidGroup,
   jidNormalizedUser,
   normalizeMessageContent,
-  useMultiFileAuthState,
   type GroupMetadata,
   type WAMessage,
   type WASocket,
   type proto,
 } from 'baileys';
-import { mkdir, rm } from 'node:fs/promises';
+import QRCode from 'qrcode';
+import { mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { useMongoAuthState } from './auth.ts';
 import { COMMANDS } from '../../../vsa/shared/commands.ts';
 import { addMissingMembers } from '../../../vsa/shared/groups.ts';
 import type { Core } from '../../../vsa/index.ts';
@@ -59,6 +61,9 @@ export interface WhatsAppOptions {
   authDir: string;
   /** Nomor bot (hanya angka, dengan kode negara) — untuk pairing code saat pertama kali login. */
   phoneNumber?: string;
+  /** Mode login: 'pairing' (default, kode 8 digit) atau 'qr' (tulis data/wa-qr.png + terminal). */
+  authMode?: 'pairing' | 'qr';
+  qrPath?: string;
 }
 
 export interface WhatsAppAdapter {
@@ -467,8 +472,7 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
   // ---------- Koneksi ----------
 
   async function connect() {
-    await mkdir(opts.authDir, { recursive: true, mode: 0o700 });
-    const { state, saveCreds } = await useMultiFileAuthState(opts.authDir);
+    const { state, saveCreds, clearAuth } = await useMongoAuthState();
     const { version } = await fetchLatestBaileysVersion();
     const logger = makeLogger();
     const s = makeWASocket({
@@ -486,21 +490,33 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
 
     let pairingRequested = false;
     s.ev.on('connection.update', async (u) => {
-      if (u.qr && !state.creds.registered && !pairingRequested) {
-        pairingRequested = true;
-        if (!opts.phoneNumber) {
-          console.error('[whatsapp] belum login. Isi WA_PHONE_NUMBER (nomor bot, mis. 6281234567890) di .env lalu jalankan ulang.');
-          return;
-        }
-        try {
-          const code = await s.requestPairingCode(opts.phoneNumber);
-          console.log(
-            `\n[whatsapp] KODE PAIRING: ${code.slice(0, 4)}-${code.slice(4)}\n` +
-              '           Di HP nomor bot: WhatsApp → ⋮ / Setelan → Perangkat tertaut → Tautkan perangkat →\n' +
-              '           "Tautkan dengan nomor telepon saja" → masukkan kode di atas (berlaku beberapa menit).\n',
-          );
-        } catch (err) {
-          console.error('[whatsapp] gagal minta kode pairing:', (err as Error).message);
+      if (u.qr && !state.creds.registered) {
+        if (opts.authMode === 'qr') {
+          const qrFile = opts.qrPath ?? './data/wa-qr.png';
+          try {
+            await mkdir(dirname(qrFile), { recursive: true });
+            await QRCode.toFile(qrFile, u.qr, { width: 420, margin: 2 });
+            const ascii = await QRCode.toString(u.qr, { type: 'terminal', small: true });
+            console.log(`\n[whatsapp] Scan QR di ${qrFile}:\n${ascii}`);
+          } catch (err) {
+            console.error('[whatsapp] gagal membuat QR:', (err as Error).message);
+          }
+        } else if (!pairingRequested) {
+          pairingRequested = true;
+          if (!opts.phoneNumber) {
+            console.error('[whatsapp] belum login. Isi WA_PHONE_NUMBER (nomor bot, mis. 6281234567890) di .env atau set WA_AUTH_MODE=qr lalu jalankan ulang.');
+            return;
+          }
+          try {
+            const code = await s.requestPairingCode(opts.phoneNumber);
+            console.log(
+              `\n[whatsapp] KODE PAIRING: ${code.slice(0, 4)}-${code.slice(4)}\n` +
+                '           Di HP nomor bot: WhatsApp → ⋮ / Setelan → Perangkat tertaut → Tautkan perangkat →\n' +
+                '           "Tautkan dengan nomor telepon saja" → masukkan kode di atas (berlaku beberapa menit).\n',
+            );
+          } catch (err) {
+            console.error('[whatsapp] gagal minta kode pairing:', (err as Error).message);
+          }
         }
       }
       if (u.connection === 'open') {
@@ -527,8 +543,8 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
             console.error(`[whatsapp] kode pairing tidak dipakai ${MAX_PAIRING_ATTEMPTS}x. Jalankan ulang bot saat HP nomor bot sudah siap.`);
             return;
           }
-          await rm(opts.authDir, { recursive: true, force: true });
-          console.warn(`[whatsapp] kode pairing kedaluwarsa, membuat kode baru (${pairingAttempts}/${MAX_PAIRING_ATTEMPTS - 1})...`);
+          await clearAuth();
+          console.warn(`[whatsapp] ${opts.authMode === 'qr' ? 'QR' : 'kode pairing'} kedaluwarsa, membuat baru (${pairingAttempts}/${MAX_PAIRING_ATTEMPTS - 1})...`);
           setTimeout(() => void connect().catch((err) => console.error('[whatsapp] gagal menyambung:', err)), 3_000);
           return;
         }

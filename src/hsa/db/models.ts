@@ -365,6 +365,10 @@ WaPromptSchema.index({ createdAt: 1 }, { expireAfterSeconds: 7 * 24 * 3600 });
 export const WaPromptModel = mongoose.model('WaPrompt', WaPromptSchema);
 export type WaPromptDoc = InferSchemaType<typeof WaPromptSchema> & { _id: mongoose.Types.ObjectId };
 
+// ---------- WhatsApp: auth state (disimpan atomik di MongoDB supaya tahan restart/crash) ----------
+const WaAuthSchema = new Schema({ _id: { type: String }, data: { type: String, required: true } }, { timestamps: true });
+export const WaAuthModel = mongoose.model('WaAuth', WaAuthSchema);
+
 // ---------- Biaya LLM (ringkasan harian, tanpa isi pesan) ----------
 const LlmUsageSchema = new Schema({
   day: { type: String, required: true }, // YYYY-MM-DD (WIB)

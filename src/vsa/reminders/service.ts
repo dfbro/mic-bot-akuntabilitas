@@ -109,8 +109,17 @@ export async function handleReminderRequest(msg: IncomingMessage, group: GroupDo
  */
 export async function offerReminder(msg: IncomingMessage, group: GroupDoc): Promise<OutgoingMessage[] | null> {
   if (msg.mentionsBot || msg.isDirect || msg.replyToOther) return null;
-  const req = detectReminderOffer(msg.text.replace(/@\S+/g, ' '), now());
+  const clean = msg.text.replace(/@\S+/g, ' ');
+  const req = detectReminderOffer(clean, now());
   if (!req?.at || req.at.getTime() - now().getTime() > MAX_AHEAD_MS) return null;
+  const level = group.speechLevel as SpeechLevel;
+  const to = { kind: 'channel' as const, channelId: msg.channelId, replyTo: msg.id };
+  // Permintaan eksplisit ("ingetin aku jam 8:30 …") dengan waktu jelas → langsung buat tanpa tanya ulang.
+  if (looksLikeReminderRequest(clean)) {
+    const r = await create({ platform: msg.platform, groupId: msg.groupId, channelId: msg.channelId, member: msg.author, target: req.target, what: req.what, at: req.at, lead: req.lead }, level);
+    if ('error' in r) return [{ to, text: r.error! }];
+    return [{ to, text: r.text, actions: liveActions(r.id, level, true) }];
+  }
   const recent = await ReminderModel.exists({ groupId: msg.groupId, offered: true, createdAt: { $gt: new Date(now().getTime() - OFFER_COOLDOWN_MS) } });
   if (recent) return null;
   const doc = await ReminderModel.create({
@@ -124,12 +133,11 @@ export async function offerReminder(msg: IncomingMessage, group: GroupDoc): Prom
     lead: req.lead ?? null,
     offered: true,
   });
-  const level = group.speechLevel as SpeechLevel;
   const [yes, no] = OFFER_LABELS[level];
   const id = String(doc._id);
   return [
     {
-      to: { kind: 'channel', channelId: msg.channelId, replyTo: msg.id },
+      to,
       text: OFFER[level](whenText(req.at, level, req.lead), req.what, req.target === 'group'),
       actions: [
         { id: acceptId(id), label: yes, kind: 'primary' },

@@ -223,3 +223,9 @@ export function matchCommunity<T extends { groupId: string; name: string }>(arg:
   if (sub.length > 1) return 'ambiguous';
   return null;
 }
+
+const JOIN_INTENT_RE =
+  /^(?:(?:me\s+too|same(?:\s+here)?|count\s+me\s+in|add\s+me|join)|(?:(?:aku|ak|aq|gue|gw|saya|sy|ane)\s*(?:juga|jg)|ikut(?:an)?|melu|melok|nebeng)(?:\s+(?:dong|deh|ya|yah|lah|nih|dongg|gan|bro|gng|bang|cuy|rek))?|(?:ingetin|ingatin|remind)\s+(?:aku|ak|aq|gue|gw|saya|me)\s+(?:juga|jg|too))(?:\s+(?:bro|gng|bang|gan|cuy|rek|dong|ya|yah|deh|pls|please))?[!.,\s]*$/i;
+
+/** Kenali balasan alami seperti "me too gng", "aku juga", "ikut dong" untuk tombol Ingetin aku juga. */
+export const isJoinIntent = (text: string) => JOIN_INTENT_RE.test(text.trim());

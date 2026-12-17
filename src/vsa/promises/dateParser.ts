@@ -145,6 +145,11 @@ export function parseRelativeDate(input: string, now: Date): ParsedDate | null {
     .replace(/\bbengi\b/g, 'malam')
     .replace(/\besuk\b/g, 'pagi')
     .replace(/\s+/g, ' ');
+  const relMin = t.match(/\b(\d{1,3})\s*(?:menit|mnt)\s*lagi\b/);
+  if (relMin) return { date: new Date(now.getTime() + Number(relMin[1]) * 60_000), hasTime: true };
+  const relHour = t.match(/\b(\d{1,2})\s*jam\s*lagi\b/);
+  if (relHour) return { date: new Date(now.getTime() + Number(relHour[1]) * 3_600_000), hasTime: true };
+  if (/\b(?:se)?bentar\s*lagi\b/.test(t)) return { date: new Date(now.getTime() + 10 * 60_000), hasTime: true };
   const w = wibParts(now);
   const today: DayRef = { year: w.year, month: w.month, day: w.day };
   const mondayIdx = (w.weekday + 6) % 7;

@@ -592,16 +592,63 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     const existing = await findCommunityChannel(parent, [name, groupTitle(name)]);
     if (existing) return existing;
     const s = await connected();
-    const botIds = [s.user?.id, (s.user as { lid?: string } | undefined)?.lid].filter(Boolean).map((x) => jidNormalizedUser(x!));
-    const uniqueParts = [...new Set(participants.map((p) => jidNormalizedUser(p)).filter((p) => p && !botIds.includes(p)))];
+    const myIds = [s.user?.id, (s.user as { lid?: string } | undefined)?.lid].filter(Boolean).map((x) => jidNormalizedUser(x!));
+    const parentMeta = await meta(parent);
+    const parentAdmins = (parentMeta?.participants ?? []).filter((p) => Boolean(p.admin) && !sameUser(p, myIds));
+
+    // Pasangkan kandidat JID utama + alternatif (phoneNumber vs lid) supaya satu format gagal tidak menghentikan lainnya.
+    const candidates: { primary: string; alt?: string; isAdmin: boolean }[] = [];
+    const seen = new Set<string>();
+    const pushCandidate = (primary: string, alt: string | undefined, isAdmin: boolean) => {
+      const pNorm = jidNormalizedUser(primary);
+      if (!pNorm || myIds.includes(pNorm)) return;
+      const aNorm = alt ? jidNormalizedUser(alt) : undefined;
+      const existingIdx = candidates.findIndex((c) => c.primary === pNorm || (aNorm && c.primary === aNorm) || (c.alt && (c.alt === pNorm || (aNorm && c.alt === aNorm))));
+      if (existingIdx >= 0) {
+        if (isAdmin) candidates[existingIdx]!.isAdmin = true;
+        if (!candidates[existingIdx]!.alt && aNorm && aNorm !== candidates[existingIdx]!.primary) candidates[existingIdx]!.alt = aNorm;
+        return;
+      }
+      if (seen.has(pNorm)) return;
+      seen.add(pNorm);
+      candidates.push({ primary: pNorm, ...(aNorm && aNorm !== pNorm ? { alt: aNorm } : {}), isAdmin });
+    };
+
+    for (const p of parentAdmins) pushCandidate(p.phoneNumber ?? p.id, p.phoneNumber ? p.id : p.lid, true);
+    for (const raw of participants) {
+      const norm = jidNormalizedUser(raw);
+      const match = parentMeta?.participants.find((p) => sameUser(p, [norm]));
+      pushCandidate(match?.phoneNumber ?? norm, match?.id, Boolean(match?.admin));
+    }
+
     try {
       const created = await s.communityCreateGroup(groupTitle(name), [], parent);
       if (!created) return null;
       groupCache.set(created.id, { meta: { ...created, linkedParent: created.linkedParent ?? parent }, at: Date.now() });
       if (topic) await s.groupUpdateDescription(created.id, topic).catch(() => undefined);
-      if (uniqueParts.length) {
-        await s.groupParticipantsUpdate(created.id, uniqueParts, 'add').catch((err) => {
-          console.warn(`[whatsapp] grup "${name}" dibuat, gagal tambah sebagian anggota:`, (err as Error).message);
+      await s.groupJoinApprovalMode(created.id, 'off').catch((err) => {
+        console.warn(`[whatsapp] grup "${name}" dibuat, gagal matikan persetujuan gabung:`, (err as Error).message);
+      });
+      const addedAdmins: string[] = [];
+      for (const c of candidates) {
+        let addedAs: string | null = null;
+        for (const jid of [c.primary, c.alt].filter(Boolean) as string[]) {
+          try {
+            const res = await s.groupParticipantsUpdate(created.id, [jid], 'add');
+            const status = res?.[0]?.status;
+            if (!status || status === '200' || status === '409') {
+              addedAs = jidNormalizedUser(res?.[0]?.jid ?? jid);
+              break;
+            }
+          } catch (err) {
+            console.warn(`[whatsapp] gagal tambah ${jid} ke "${name}":`, (err as Error).message);
+          }
+        }
+        if (addedAs && c.isAdmin) addedAdmins.push(addedAs);
+      }
+      if (addedAdmins.length) {
+        await s.groupParticipantsUpdate(created.id, addedAdmins, 'promote').catch((err) => {
+          console.warn(`[whatsapp] grup "${name}" dibuat, gagal jadikan admin:`, (err as Error).message);
         });
       }
       console.log(`[whatsapp] grup komunitas dibuat: "${created.subject}" (${created.id}) di ${parent}`);

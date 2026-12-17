@@ -537,6 +537,11 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
         ready = new Promise<void>((r) => (markReady = r));
         const code = statusCode(u.lastDisconnect?.error);
         if (stopped) return;
+        if (code === DisconnectReason.restartRequired) {
+          console.log('[whatsapp] restart diminta server setelah scan, menyambung ulang...');
+          setTimeout(() => void connect().catch((err) => console.error('[whatsapp] gagal menyambung:', err)), 500);
+          return;
+        }
         if (!state.creds.registered) {
           // Belum pernah login (kode pairing tidak dimasukkan tepat waktu) → sesi setengah jadi dibuang, minta kode baru.
           if (++pairingAttempts >= MAX_PAIRING_ATTEMPTS) {

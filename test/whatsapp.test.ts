@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { platformOf } from '../src/hsa/adapters/router.ts';
-import { isJoinIntent, matchChoice, matchCommunity, parseCommand, parseCommunityCommand, parseFormReply, renderBodyWa, renderFormWa, toWaMarkdown } from '../src/hsa/adapters/whatsapp/format.ts';
+import { isJoinIntent, matchActionIntent, matchChoice, matchCommunity, parseCommand, parseCommunityCommand, parseFormReply, renderBodyWa, renderFormWa, toWaMarkdown } from '../src/hsa/adapters/whatsapp/format.ts';
 import { COMMANDS } from '../src/vsa/shared/commands.ts';
 import { channelRef, mention } from '../src/vsa/shared/types.ts';
 
@@ -145,16 +145,65 @@ describe('multi-komunitas DM', () => {
   });
 });
 
-describe('isJoinIntent', () => {
-  test('mengenali balasan alami ikut pengingat', () => {
-    for (const s of ['Me too gng', 'me too', 'same', 'same here', 'count me in', 'add me', 'join', 'aku juga', 'gw jg', 'ikut dong', 'ikutan', 'melu', 'ingetin aku juga', 'remind me too bro!']) {
+describe('isJoinIntent & matchActionIntent', () => {
+  const liveReminder = [
+    { id: 'r:me:1', label: '🙋 Ingetin aku juga' },
+    { id: 'r:no:1', label: 'Batal' },
+  ];
+  const offerReminder = [
+    { id: 'r:ok:1', label: '⏰ Iya, ingetin' },
+    { id: 'r:no:1', label: 'Nggak usah' },
+  ];
+  const cancelledReminder = [{ id: 'r:me:1', label: '🙋 Aktifkan lagi' }];
+
+  test('mengenali balasan alami ikut pengingat (ID/EN/slang)', () => {
+    for (const s of [
+      'Me too gng',
+      'me too',
+      'me 2',
+      'same',
+      'same here',
+      'count me in',
+      'add me',
+      'join',
+      "i'm in",
+      'aku juga',
+      'aku juga mau dong',
+      'aku mau juga',
+      'mau juga',
+      'mau ikut bro',
+      'gw jg',
+      'ikut dong',
+      'ikutan ya',
+      'melu',
+      'ingetin aku juga',
+      'remind me too bro!',
+    ]) {
       expect(isJoinIntent(s)).toBe(true);
+      expect(matchActionIntent(s, liveReminder)).toBe(0);
     }
   });
 
-  test('menolak pesan yang bukan niat ikut pengingat', () => {
-    for (const s of ['batal', 'nggak usah', '1', 'bikin PPT', 'me too much work']) {
-      expect(isJoinIntent(s)).toBe(false);
+  test('mencocokkan setuju & batal pada prompt tawaran/konfirmasi lain', () => {
+    for (const s of ['iya', 'iya boleh', 'oke siap', 'gas', 'yes', 'ok dong', 'mau dong', 'inggih']) {
+      expect(matchActionIntent(s, offerReminder)).toBe(0);
     }
+    for (const s of ['batal', 'ga jadi', 'nggak usah', 'tidak perlu', 'cancel aja', 'skip', 'nah', 'mboten']) {
+      expect(matchActionIntent(s, offerReminder)).toBe(1);
+      expect(matchActionIntent(s, liveReminder)).toBe(1);
+    }
+    // Di pengingat dibatalkan, "me too" tidak mengaktifkan ulang; "iya"/"aktifkan" boleh.
+    expect(matchActionIntent('me too gng', cancelledReminder)).toBeNull();
+    expect(matchActionIntent('iya', cancelledReminder)).toBe(0);
+  });
+
+  test('menolak pesan yang bukan niat tombol', () => {
+    for (const s of ['bikin PPT', 'me too much work', 'aku juga udah ngerjain', 'besok jam 8', '1']) {
+      expect(isJoinIntent(s)).toBe(false);
+      expect(matchActionIntent(s, liveReminder)).toBeNull();
+      expect(matchActionIntent(s, offerReminder)).toBeNull();
+    }
+    // "iya" di pengingat aktif tidak salah memicu "Ingetin aku juga".
+    expect(matchActionIntent('iya', liveReminder)).toBeNull();
   });
 });

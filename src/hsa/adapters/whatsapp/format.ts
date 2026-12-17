@@ -224,8 +224,85 @@ export function matchCommunity<T extends { groupId: string; name: string }>(arg:
   return null;
 }
 
-const JOIN_INTENT_RE =
-  /^(?:(?:me\s+too|same(?:\s+here)?|count\s+me\s+in|add\s+me|join)|(?:(?:aku|ak|aq|gue|gw|saya|sy|ane)\s*(?:juga|jg)|ikut(?:an)?|melu|melok|nebeng)(?:\s+(?:dong|deh|ya|yah|lah|nih|dongg|gan|bro|gng|bang|cuy|rek))?|(?:ingetin|ingatin|remind)\s+(?:aku|ak|aq|gue|gw|saya|me)\s+(?:juga|jg|too))(?:\s+(?:bro|gng|bang|gan|cuy|rek|dong|ya|yah|deh|pls|please))?[!.,\s]*$/i;
+const FILLER_END =
+  '(?:\\s+(?:aja|aj|saja|dong|dongg|deh|ya|yah|yuk|yok|lah|nih|kok|sih|kan|pls|please|bro|gng|bang|bg|gan|cuy|rek|min|bot|kak|ges|guys|gaes|wkwk|hehe|haha))*[!.,\\s]*';
 
-/** Kenali balasan alami seperti "me too gng", "aku juga", "ikut dong" untuk tombol Ingetin aku juga. */
+const JOIN_INTENT_RE = new RegExp(
+  '^(?:' +
+    '(?:me\\s+(?:too|2)|same(?:\\s+here)?|count\\s+me\\s+in|add\\s+me(?:\\s+too)?|join(?:\\s+me)?|i\\s*(?:\'m|am)\\s+in|i\\s+want\\s+(?:to\\s+join|too|in))' +
+    '|(?:(?:aku|ak|aq|gue|gw|saya|sy|ane)\\s*(?:juga|jg)(?:\\s+(?:mau|ikut|ikutan|ingin|pingin|pengen|dong))?)' +
+    '|(?:(?:aku|ak|aq|gue|gw|saya|sy|ane)\\s+mau\\s+(?:juga|jg|ikut|ikutan))' +
+    '|(?:mau\\s+(?:juga|jg|ikut|ikutan))' +
+    '|(?:(?:ikut|ikutan|melu|melok|nebeng))' +
+    '|(?:(?:ingetin|ingatin|ingatkan|remind)\\s+(?:aku|ak|aq|gue|gw|saya|sy|ane|me)\\s+(?:juga|jg|too))' +
+    ')' +
+    FILLER_END +
+    '$',
+  'i',
+);
+
+const ACCEPT_INTENT_RE = new RegExp(
+  '^(?:' +
+    'i?ya+|yoi|yap|yep|yup|yes|yeah|ok|oke|okey|okay|siap|gas|boleh|bole|bisa|lanjut(?:kan)?|setuju|bener|benar|betul|mau|ingetin|ingatin|ingatkan|aktifin|aktifkan|inggih|sure|confirm|accept|do\\s+it|go\\s+ahead|bet|sip|sip+lah|mantap' +
+    ')' +
+    '(?:\\s+(?:dong|deh|ya|yah|lah|siap|boleh|gas|oke|ok|aja|pls|please|bro|gng|bang|gan|cuy|rek|min|bot|kak|ingetin|ingatin))*' +
+    FILLER_END +
+    '$',
+  'i',
+);
+
+const CANCEL_INTENT_RE = new RegExp(
+  '^(?:' +
+    'batal(?:in|kan)?|cancel|skip|lewati|tolak|tutup|hapus|decline|reject|stop|nevermind|nvm|nope|nah|no(?:\\s+thanks)?|jangan|mboten|ora\\s+usah' +
+    '|(?:gak?|nggak?|enggak|tidak|tdk|ndak|ora)\\s+(?:jadi|usah|perlu|mau|ikut|jd|ush|prlu|ya)' +
+    '|(?:gak?|nggak?|enggak|tidak|tdk|ndak)' +
+    ')' +
+    '(?:\\s+(?:aja|aj|deh|ya|yah|lah|dulu|dlu|dong|bro|gng|bang|gan|cuy|rek|min|bot|kak|pls|please))*' +
+    FILLER_END +
+    '$',
+  'i',
+);
+
+/** Kenali balasan alami seperti "me too gng", "aku juga mau dong", "ikut dong" untuk tombol Ingetin aku juga. */
 export const isJoinIntent = (text: string) => JOIN_INTENT_RE.test(text.trim());
+
+/**
+ * Cocokkan balasan alami (ID/EN/slang) ke tombol prompt aktif.
+ * Dipakai setelah `matchChoice()` mengembalikan null agar teks santai tetap dipahami sesuai konteks tombol.
+ */
+export function matchActionIntent(text: string, actions: { id?: string | null; label?: string | null }[]): number | null {
+  if (!actions.length) return null;
+  const t = text.trim();
+  if (!t) return null;
+
+  if (JOIN_INTENT_RE.test(t)) {
+    const idx = actions.findIndex(
+      (a) =>
+        (a.id?.startsWith('r:me:') && !/aktifkan lagi/i.test(a.label ?? '')) ||
+        /juga|ikut|kula ugi|\bjoin\b/i.test(a.label ?? ''),
+    );
+    return idx >= 0 ? idx : null;
+  }
+
+  if (CANCEL_INTENT_RE.test(t)) {
+    const idx = actions.findIndex(
+      (a) =>
+        Boolean(a.id?.includes(':no:')) ||
+        /batal|nggak|tidak|ga\s*usah|ga\s*jadi|mboten|tolak|skip|lewati|hapus|tutup|cancel|\bno\b/i.test(a.label ?? ''),
+    );
+    return idx >= 0 ? idx : null;
+  }
+
+  if (ACCEPT_INTENT_RE.test(t)) {
+    const idx = actions.findIndex((a) => {
+      if (a.id?.startsWith('r:me:') && !/aktifkan lagi/i.test(a.label ?? '')) return false;
+      return (
+        Boolean(a.id?.includes(':ok:')) ||
+        /\b(?:iya|ya|ok|oke|siap|setuju|lanjut|terima|simpan|konfirmasi|inggih|aktifkan|ingetin|ingatkan|yes|confirm)\b/i.test(a.label ?? '')
+      );
+    });
+    return idx >= 0 ? idx : null;
+  }
+
+  return null;
+}

@@ -140,7 +140,7 @@ export class OpenRouterProvider implements LLMProvider {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
         'HTTP-Referer': 'https://github.com/mic-bot-akuntabilitas',
-        'X-Title': 'Kawan — Bot Akuntabilitas Kelas',
+        'X-Title': 'Kawan - Bot Akuntabilitas Kelas',
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(this.timeoutMs),

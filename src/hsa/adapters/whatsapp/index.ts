@@ -595,10 +595,15 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     const botIds = [s.user?.id, (s.user as { lid?: string } | undefined)?.lid].filter(Boolean).map((x) => jidNormalizedUser(x!));
     const uniqueParts = [...new Set(participants.map((p) => jidNormalizedUser(p)).filter((p) => p && !botIds.includes(p)))];
     try {
-      const created = await s.communityCreateGroup(groupTitle(name), uniqueParts, parent);
+      const created = await s.communityCreateGroup(groupTitle(name), [], parent);
       if (!created) return null;
       groupCache.set(created.id, { meta: { ...created, linkedParent: created.linkedParent ?? parent }, at: Date.now() });
       if (topic) await s.groupUpdateDescription(created.id, topic).catch(() => undefined);
+      if (uniqueParts.length) {
+        await s.groupParticipantsUpdate(created.id, uniqueParts, 'add').catch((err) => {
+          console.warn(`[whatsapp] grup "${name}" dibuat, gagal tambah sebagian anggota:`, (err as Error).message);
+        });
+      }
       console.log(`[whatsapp] grup komunitas dibuat: "${created.subject}" (${created.id}) di ${parent}`);
       return created.id;
     } catch (err) {

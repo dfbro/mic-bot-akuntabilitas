@@ -306,3 +306,56 @@ export function matchActionIntent(text: string, actions: { id?: string | null; l
 
   return null;
 }
+
+const stripVariation = (s: string) => s.replace(/\uFE0F/g, '').trim();
+const NUMBER_EMOJI_BASE = NUMBER_EMOJI.map(stripVariation);
+const JOIN_REACTIONS = new Set(['🙋', '🙋‍♂️', '🙋‍♀️', '🤚', '✋', '🖐', '👋', '➕', '❤', '🔥'].map(stripVariation));
+const ACCEPT_REACTIONS = new Set(['👍', '👍🏻', '👍🏼', '👍🏽', '👍🏾', '👍🏿', '✅', '✔', '👌', '🤝', '⏰', '🫡'].map(stripVariation));
+const CANCEL_REACTIONS = new Set(['❌', '✖', '👎', '👎🏻', '👎🏼', '👎🏽', '👎🏾', '👎🏿', '🚫', '🗑', '❎'].map(stripVariation));
+
+/** Cocokkan reaksi emoji di pesan prompt (1️⃣, 2️⃣, 🙋, 👍, ❌, dll.) ke indeks tombol. */
+export function matchReaction(emoji: string | null | undefined, actions: { id?: string | null; label?: string | null }[]): number | null {
+  if (!emoji || !actions.length) return null;
+  const e = stripVariation(emoji);
+  if (!e) return null;
+
+  const numIdx = NUMBER_EMOJI_BASE.indexOf(e);
+  if (numIdx >= 0 && numIdx < actions.length) return numIdx;
+
+  const findJoin = () =>
+    actions.findIndex(
+      (a) =>
+        (a.id?.startsWith('r:me:') && !/aktifkan lagi/i.test(a.label ?? '')) ||
+        /juga|ikut|kula ugi|\bjoin\b/i.test(a.label ?? ''),
+    );
+  const findCancel = () =>
+    actions.findIndex(
+      (a) =>
+        Boolean(a.id?.includes(':no:')) ||
+        /batal|nggak|tidak|ga\s*usah|ga\s*jadi|mboten|tolak|skip|lewati|hapus|tutup|cancel|\bno\b/i.test(a.label ?? ''),
+    );
+  const findAccept = () =>
+    actions.findIndex((a) => {
+      if (a.id?.startsWith('r:me:') && !/aktifkan lagi/i.test(a.label ?? '')) return false;
+      return (
+        Boolean(a.id?.includes(':ok:')) ||
+        /\b(?:iya|ya|ok|oke|siap|setuju|lanjut|terima|simpan|konfirmasi|inggih|aktifkan|ingetin|ingatkan|yes|confirm)\b/i.test(a.label ?? '')
+      );
+    });
+
+  if (JOIN_REACTIONS.has(e)) {
+    const idx = findJoin();
+    return idx >= 0 ? idx : null;
+  }
+  if (CANCEL_REACTIONS.has(e)) {
+    const idx = findCancel();
+    return idx >= 0 ? idx : null;
+  }
+  if (ACCEPT_REACTIONS.has(e)) {
+    const idx = findAccept();
+    if (idx >= 0) return idx;
+    const joinIdx = findJoin();
+    return joinIdx >= 0 ? joinIdx : null;
+  }
+  return null;
+}

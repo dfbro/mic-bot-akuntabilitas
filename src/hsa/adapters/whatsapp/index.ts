@@ -22,7 +22,7 @@ import { type Attachment, type Context, type IncomingMessage, type Member, type 
 import { GroupModel, MemberModel, OnboardingModel, WaDmContextModel, WaPromptModel, type WaPromptDoc } from '../../db/models.ts';
 import { sendAll } from '../sendAll.ts';
 import { typingChannel, typingDelayMs } from '../typing.ts';
-import { jidUser, matchActionIntent, matchChoice, matchCommunity, parseCommand, parseCommunityCommand, parseFormReply, renderBodyWa, renderFormWa } from './format.ts';
+import { jidUser, matchActionIntent, matchChoice, matchCommunity, matchReaction, parseCommand, parseCommunityCommand, parseFormReply, renderBodyWa, renderFormWa } from './format.ts';
 
 // Adapter WhatsApp lewat Baileys (WhatsApp Web multi-device, tidak resmi).
 // Satu grup WhatsApp = satu kelas: groupId = channelId = JID grup. Chat pribadi ke bot dipetakan ke
@@ -777,6 +777,34 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
         void handleMessage(m).catch(async (err) => {
           console.error('[whatsapp] gagal memproses pesan:', err);
           if (m.key.remoteJid) await sendBody(m.key.remoteJid, { text: ERROR_TEXT }, { groupId: m.key.remoteJid, quoteId: null }).catch(() => undefined);
+        });
+      }
+    });
+
+    s.ev.on('messages.reaction', (reactions) => {
+      for (const ev of reactions) {
+        void (async () => {
+          const chatId = ev.key.remoteJid;
+          const targetMsgId = ev.key.id;
+          const emoji = ev.reaction.text;
+          if (!chatId || !targetMsgId || !emoji || ev.reaction.key?.fromMe) return;
+          const prompt = await WaPromptModel.findOne({ chatId, messageId: targetMsgId }).lean<WaPromptDoc>();
+          if (!prompt?.actions?.length) return;
+          const i = matchReaction(emoji, prompt.actions);
+          if (i === null) return;
+          const isGroup = Boolean(isJidGroup(chatId));
+          const authorJid = jidNormalizedUser(isGroup ? (ev.reaction.key?.participant ?? '') : chatId);
+          const altJid = jidNormalizedUser((isGroup ? (ev.reaction.key as { participantAlt?: string } | undefined)?.participantAlt : undefined) ?? '');
+          if (!authorJid) return;
+          const userIds = [authorJid, altJid].filter(Boolean);
+          const storedMember = await MemberModel.findOne({ platform: PLATFORM, groupId: prompt.groupId, platformUserId: { $in: userIds } }, { platformUserId: 1, displayName: 1 }).lean();
+          const actor = toMember(prompt.groupId, storedMember?.platformUserId ?? authorJid, storedMember?.displayName);
+          const isAdmin = await isAdminIn(prompt.groupId, userIds, isGroup ? chatId : undefined);
+          const ctx: Context = { platform: PLATFORM, groupId: prompt.groupId, channelId: chatId, actor, isAdmin };
+          const r = await core.onAction({ ...ctx, actionId: prompt.actions[i]!.id!, messageId: prompt.messageId });
+          await applyReply(r, { ...ctx, chatId, replyTo: targetMsgId, promptId: prompt.messageId });
+        })().catch((err) => {
+          console.error('[whatsapp] gagal memproses reaksi:', err);
         });
       }
     });

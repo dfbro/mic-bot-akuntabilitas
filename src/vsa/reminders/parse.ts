@@ -7,7 +7,7 @@ const TRIGGER = /\b(?:tolong\s+)?(?:ingetin|ingatin|ingatkan|ingetke|elingke|rem
 const GROUP_WORDS = /\b(kita|kami|kelas|semua(?:nya)?|anak-anak|teman-teman|temen-temen|grup)\b/i;
 // Ungkapan waktu yang dibuang dari isi pengingat (dateParser yang membacanya).
 const TIME_PHRASES =
-  /\b(?:(?:hari\s+)?(?:senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu|ahad)(?:\s+depan)?|besok|sesuk|lusa|nanti|ntar|mengko|hari\s+ini|minggu\s+depan|(?:tgl|tanggal)\.?\s*\d{1,2}(?:\s+\w+)?|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{1,2}\s+(?:hari|minggu)\s+lagi|(?:jam|pukul|pkl)\.?\s*\d{1,2}(?:[:.]\d{2})?|pagi|esuk|siang|sore|malam(?:\s+ini)?|bengi)\b/gi;
+  /\b(?:(?:hari\s+)?(?:senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu|ahad)(?:\s+depan)?|besok|sesuk|lusa|nanti|ntar|mengko|hari\s+ini|minggu\s+depan|(?:tgl|tanggal)\.?\s*\d{1,2}(?:\s+\w+)?|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{1,3}\s*(?:menit|mnt|jam|hari|minggu)\s+lagi|(?:se)?bentar\s+lagi|(?:jam|pukul|pkl)\.?\s*\d{1,2}(?:[:.]\d{2})?|pagi|esuk|siang|sore|malam(?:\s+ini)?|bengi)\b/gi;
 
 export const looksLikeReminderRequest = (text: string) => TRIGGER.test(text);
 
@@ -24,7 +24,7 @@ export function parseReminderRequest(text: string, now: Date): ReminderRequest |
   if (!m) return null;
   const after = text.slice(m.index! + m[0].length);
   const target = GROUP_WORDS.test(after.split(/\s+/).slice(0, 3).join(' ')) ? 'group' : 'self';
-  return build(after, target, now);
+  return build(after, target, now, text);
 }
 
 // Obrolan biasa yang menandakan butuh diingatkan, tanpa men-tag bot:

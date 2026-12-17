@@ -65,6 +65,11 @@ describe('tawaran pengingat tanpa tag', () => {
     expect(o('besok ulangan matematika')).toBeNull();
     expect(o('aku lupa password')).toBeNull();
   });
+  test('durasi pendek relatif: "bentar lagi" / "N menit lagi" / "N jam lagi"', () => {
+    expect(o('Eh bentar lagi ingetin buat ke kamar mandi ya')).toEqual({ target: 'self', what: 'ke kamar mandi', at: '2026-11-02 19:10' });
+    expect(o('ingetin 15 menit lagi matiin kompor')).toEqual({ target: 'self', what: 'matiin kompor', at: '2026-11-02 19:15' });
+    expect(o('2 jam lagi ingetin kumpul tugas')).toEqual({ target: 'self', what: 'kumpul tugas', at: '2026-11-02 21:00' });
+  });
 });
 
 describe('🙋 ingetin aku juga', () => {

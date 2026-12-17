@@ -89,7 +89,7 @@ function formatOppList(docs: OpportunityDoc[]): string {
     .join('\n\n');
 }
 
-/** "@MIC ada lomba nih https://…" atau link lomba di channel info lomba / DM → draf untuk disetujui pengurus. */
+/** "@Kawan ada lomba nih https://…" atau link lomba di channel info lomba / DM → draf untuk disetujui pengurus. */
 export async function handleOppLink(
   llm: LLMProvider,
   reader: PageReader | undefined,

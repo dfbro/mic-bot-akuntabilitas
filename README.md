@@ -1,4 +1,4 @@
-# Bot Akuntabilitas Kelas (MIC)
+# Kawan — Bot Akuntabilitas Kelas
 
 Bot yang tinggal di grup kelas dan mengambil peran yang dihindari semua orang: **menagih** — dengan
 *unggah-ungguh*.
@@ -50,11 +50,11 @@ dicari/dibuatkan otomatis, privat). Selesai — tidak perlu hafal perintah.
 |---|---|
 | *"aku yang bikin PPT, jumat"* | dicatat & diingatkan H-2 → H-0; kalau lewat, ditanya kabarnya lewat DM (hari ke-1 & ke-4); tanpa kabar seminggu → dirapikan dari daftar tanpa diumumkan |
 | *"ada tugas gak?"* · *"kas aku udah lunas?"* · *"ada lomba ga?"* | dijawab dari catatan |
-| *"@MIC ingetin aku besok jam 7 bawa proyektor"* | diingatkan lewat DM tepat waktunya |
+| *"@Kawan ingetin aku besok jam 7 bawa proyektor"* | diingatkan lewat DM tepat waktunya |
 | *"jangan lupa besok bawa kartu pelajar ya"* (tanpa tag) | bot menawarkan diri: **⏰ Iya, ingetin** / **Nggak usah** — baru aktif setelah diiyakan penulisnya; teman lain bisa klik **🙋 Ingetin aku juga** |
 | foto bukti transfer di channel kas | bot menilai dulu: bukti asli → dicek bendahara di `#tim-inti` (hasil lewat DM); meme/foto lain → dibalas santai di tempat; nota belanja → diarahkan ke `/kas keluar`; buram → minta ulang. Salah nilai? pengirim klik **📨 Ini beneran bukti** |
-| *"@MIC ada lomba nih https://…"* | bot membaca halamannya, pengurus tinggal klik 💾 Simpan |
-| *"@MIC bisa apa aja?"* atau `/bantuan` | panduan singkat |
+| *"@Kawan ada lomba nih https://…"* | bot membaca halamannya, pengurus tinggal klik 💾 Simpan |
+| *"@Kawan bisa apa aja?"* atau `/bantuan` | panduan singkat |
 
 Bot juga bertindak seperti teman: menanyakan lagi janji yang belum dijawab, mengirim rangkuman Senin pagi,
 dan mengambil info lomba/beasiswa baru dari internet setiap hari.
@@ -73,7 +73,7 @@ dan mengambil info lomba/beasiswa baru dari internet setiap hari.
 | Info lomba | maks. 2 posting/minggu sesuai jurusan, tombol 👥 *Bentuk tim* → thread + janji awal, `/lomba list`, `/lomba tambah link:…` (dibaca otomatis) |
 | Data lomba otomatis | feed RSS harian (`LOMBA_FEEDS`, default lombasma.com & indbeasiswa.com) + link yang ditempel; AI menyaring lomba/beasiswa SMA/SMK yang masih buka; `bun run lomba:ambil` |
 | Bendahara & tim inti | `/kas atur cek_bukti:dm\|channel`, `tambah_tim`/`hapus_tim`; channel `#tim-inti` dicari/dibuatkan privat |
-| Pengingat & tindak lanjut | `@MIC ingetin …` / `/ingetin`, tanya ulang janji yang belum dijawab, tanya kabar setelah lewat deadline, rangkuman Senin |
+| Pengingat & tindak lanjut | `@Kawan ingetin …` / `/ingetin`, tanya ulang janji yang belum dijawab, tanya kabar setelah lewat deadline, rangkuman Senin |
 | Nimbrung & suasana | bot menanggapi janji seperti teman sekelas, menyesuaikan nada (santai/serius/tegang/sedih) |
 | Tanya jawab | *"ada tugas gak nih?"*, *"kas aku udah lunas?"*, *"ada lomba ga?"* — dijawab dari data, tanpa perlu tag |
 | Konfirmasi ketik | balas *"jadi dong, besok"* / *"ga jadi"* selain lewat tombol |

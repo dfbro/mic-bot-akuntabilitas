@@ -359,7 +359,7 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     const isAdmin = await isAdminIn(groupId, userIds, isGroup ? chatId : undefined);
     const base: Context = { platform: PLATFORM, groupId, channelId: chatId, actor, isAdmin };
 
-    // 1) Jawaban untuk pilihan "balas angka" atau form (abaikan awalan @mention seperti "@MIC-Bot 1").
+    // 1) Jawaban untuk pilihan "balas angka" atau form (abaikan awalan @mention seperti "@Kawan 1").
     const choiceText = text.replace(/^(?:@\d+\s+)+/, '').trim();
     const prompt = await findPrompt(chatId, info?.stanzaId);
     if (prompt) {
@@ -479,7 +479,7 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
       version,
       auth: state,
       logger,
-      browser: Browsers.ubuntu('MIC-Bot'),
+      browser: Browsers.ubuntu('Kawan'),
       markOnlineOnConnect: false,
       syncFullHistory: false,
       getMessage: async (key) => (key.id ? (sent.get(key.id)?.message ?? undefined) : undefined),

@@ -7,7 +7,7 @@ import { formatWIB, now } from '../shared/time.ts';
 import { mention, type Action, type ActionEvent, type CommandInvocation, type IncomingMessage, type Member, type OutgoingMessage, type Platform, type Reply, type SpeechLevel } from '../shared/types.ts';
 import { detectReminderOffer, looksLikeReminderRequest, parseReminderRequest, reminderTime } from './parse.ts';
 
-// Bot sebagai teman yang bisa dititipi pengingat: "@MIC ingetin aku besok jam 7 bawa proyektor".
+// Bot sebagai teman yang bisa dititipi pengingat: "@Kawan ingetin aku besok jam 7 bawa proyektor".
 
 const MAX_ACTIVE_PER_MEMBER = 10;
 const MAX_AHEAD_MS = 60 * 86400_000;
@@ -88,7 +88,7 @@ async function create(input: { platform: Platform; groupId: string; channelId: s
   return { text: CONFIRM[level](whenText(input.at, level, input.lead), input.what, input.target === 'group'), id: String(doc._id) };
 }
 
-/** "@MIC ingetin aku …" — hanya kalau bot di-tag/dibalas atau lewat chat pribadi. null = bukan permintaan pengingat. */
+/** "@Kawan ingetin aku …" — hanya kalau bot di-tag/dibalas atau lewat chat pribadi. null = bukan permintaan pengingat. */
 export async function handleReminderRequest(msg: IncomingMessage, group: GroupDoc): Promise<OutgoingMessage[] | null> {
   if (!(msg.mentionsBot || msg.isDirect) || !looksLikeReminderRequest(msg.text)) return null;
   const req = parseReminderRequest(msg.text.replace(/@\S+/g, ' '), now());

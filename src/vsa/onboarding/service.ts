@@ -104,7 +104,7 @@ function greeting(channelId: string, redo: boolean): OutgoingMessage {
     channelId,
     redo
       ? 'Oke, kita atur ulang ya 🔧 Admin kelas, klik tombol di bawah buat mulai.'
-      : 'Halo semuanya! 👋 Aku **MIC-Bot**, asisten kelas yang bakal bantu ngingetin janji, nyatet kas, sama bagi info lomba.\n' +
+      : 'Halo semuanya! 👋 Aku **Kawan**, asisten kelas yang bakal bantu ngingetin janji, nyatet kas, sama bagi info lomba.\n' +
           'Biar bisa kerja, aku mau kenalan dulu sama kelas ini — cuma beberapa pertanyaan kok. Admin kelas, klik tombol di bawah ya!',
     [{ id: 'ob:start', label: '🚀 Ayo mulai', kind: 'primary' }],
   );
@@ -136,7 +136,7 @@ export async function handleOnboardingMessage(msg: IncomingMessage, ops: Platfor
   const o = await OnboardingModel.findOne({ platform: msg.platform, groupId: msg.groupId }).lean<OnboardingDoc>();
 
   if (msg.mentionsBot) {
-    // "@MIC-Bot setup" oleh admin → mulai/ulang. Belum diatur & bot disapa → tawarkan setup sekali.
+    // "@Kawan setup" oleh admin → mulai/ulang. Belum diatur & bot disapa → tawarkan setup sekali.
     if (msg.authorIsAdmin && SETUP_WORDS.test(msg.text)) return startOnboarding(msg.platform, msg.groupId, msg.channelId, configured);
     if (!configured && !o) return startOnboarding(msg.platform, msg.groupId, msg.channelId);
     if (!configured && o?.step === 'greet') return [say(msg.channelId, 'Kelas belum di-setup — admin cukup balas *1* (atau ketik */setup*) buat mulai ya 🙏')];
@@ -204,7 +204,7 @@ export async function handleOnboardingAction(ev: ActionEvent, ops: PlatformOps):
       note = `Oke, semua aku taruh di ${channelRef(o.channelId)} 👍`;
     } else if (arg === 'new' && ops.createChannel) {
       [kasChannelId, oppsChannelId] = await Promise.all([
-        ops.createChannel(ev.groupId, 'kas-kelas', 'Kirim foto bukti transfer kas di sini — MIC-Bot yang nyatet 🧾', o.channelId),
+        ops.createChannel(ev.groupId, 'kas-kelas', 'Kirim foto bukti transfer kas di sini — Kawan yang nyatet 🧾', o.channelId),
         ops.createChannel(ev.groupId, 'info-lomba', 'Info lomba & beasiswa yang cocok buat kelas ini 🏆', o.channelId),
       ]);
       note =
@@ -298,9 +298,9 @@ async function finish(o: OnboardingDoc, ops: PlatformOps): Promise<OutgoingMessa
       'Cara pakainya gampang, ngobrol biasa aja:\n' +
         '• Kalau ada yang bilang _"aku yang bikin PPT, Jumat jadi"_, aku catat terus aku ingetin pas mau deadline (kalau kurang jelas, aku tanya dulu; salah tangkap? balas aja "bukan").\n' +
         (d.kasAmount ? `• Bayar kas? Kirim foto bukti transfer di ${channelRef(d.kasChannelId ?? o.channelId)}, nanti bendahara tinggal klik setujui.\n` : '') +
-        '• Mau diingetin sesuatu? _"@MIC ingetin aku besok jam 7 bawa proyektor"_.\n' +
+        '• Mau diingetin sesuatu? _"@Kawan ingetin aku besok jam 7 bawa proyektor"_.\n' +
         '• Info lomba yang cocok bakal aku share maksimal 2x seminggu — punya info lomba? kirim linknya sambil tag aku.\n' +
-        'Bingung? ketik `/bantuan` atau tanya _"@MIC bisa apa aja?"_ 😉',
+        'Bingung? ketik `/bantuan` atau tanya _"@Kawan bisa apa aja?"_ 😉',
     ),
   ];
 }

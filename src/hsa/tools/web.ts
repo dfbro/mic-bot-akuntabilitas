@@ -12,7 +12,7 @@ import { isIP, type LookupFunction } from 'node:net';
 export const MAX_PAGE_BYTES = 1_500_000;
 const TIMEOUT_MS = 8_000;
 const MAX_REDIRECTS = 3;
-export const USER_AGENT = 'MIC-Bot/1.0 (bot info lomba kelas; +https://github.com/Claritys11/mic-bot-akuntabilitas)';
+export const USER_AGENT = 'Kawan/1.0 (bot info lomba kelas; +https://github.com/Claritys11/mic-bot-akuntabilitas)';
 
 function v4Blocked(a: number, b: number): boolean {
   return (

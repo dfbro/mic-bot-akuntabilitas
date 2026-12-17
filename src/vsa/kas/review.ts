@@ -29,7 +29,7 @@ export async function ensureReviewChannel(
   const id = await ops.createPrivateChannel(
     input.groupId,
     'tim-inti',
-    'Channel pengurus kelas — bukti kas dicek di sini oleh bendahara. Dibuat MIC-Bot 🔒',
+    'Channel pengurus kelas — bukti kas dicek di sini oleh bendahara. Dibuat Kawan 🔒',
     input.nearChannelId,
     input.allowUserIds.filter(Boolean),
   );

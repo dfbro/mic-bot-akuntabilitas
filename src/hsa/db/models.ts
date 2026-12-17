@@ -392,7 +392,7 @@ const DowntimeSchema = new Schema({ from: { type: Date, required: true }, to: { 
 DowntimeSchema.index({ from: 1 });
 export const DowntimeModel = mongoose.model('Downtime', DowntimeSchema);
 
-// ---------- Pengingat pribadi / kelas ("@MIC ingetin aku besok jam 7 …") ----------
+// ---------- Pengingat pribadi / kelas ("@Kawan ingetin aku besok jam 7 …") ----------
 const ReminderSchema = new Schema(
   {
     platform: { type: String, required: true },

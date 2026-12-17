@@ -147,7 +147,7 @@ export async function pollSheetLinks(at: Date, linker: SheetLinker): Promise<Out
 async function finishLink(group: GroupDoc, l: Link, credential: string, linker: SheetLinker, level: SpeechLevel): Promise<OutgoingMessage[]> {
   let sheet;
   try {
-    sheet = await linker.createSheet(credential, `Kas ${group.className} (MIC-Bot)`.slice(0, 100), KAS_TABS);
+    sheet = await linker.createSheet(credential, `Kas ${group.className} (Kawan)`.slice(0, 100), KAS_TABS);
   } catch (err) {
     console.warn(`[sheets] gagal membuat sheet (${group.className}): ${(err as Error).message}`);
     await linker.revoke(credential);

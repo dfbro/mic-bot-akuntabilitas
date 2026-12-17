@@ -22,7 +22,7 @@ import { type Attachment, type Context, type IncomingMessage, type Member, type 
 import { GroupModel, MemberModel, OnboardingModel, WaDmContextModel, WaPromptModel, type WaPromptDoc } from '../../db/models.ts';
 import { sendAll } from '../sendAll.ts';
 import { typingChannel, typingDelayMs } from '../typing.ts';
-import { isJoinIntent, jidUser, matchChoice, matchCommunity, parseCommand, parseCommunityCommand, parseFormReply, renderBodyWa, renderFormWa } from './format.ts';
+import { jidUser, matchActionIntent, matchChoice, matchCommunity, parseCommand, parseCommunityCommand, parseFormReply, renderBodyWa, renderFormWa } from './format.ts';
 
 // Adapter WhatsApp lewat Baileys (WhatsApp Web multi-device, tidak resmi).
 // Satu grup WhatsApp = satu kelas: groupId = channelId = JID grup. Chat pribadi ke bot dipetakan ke
@@ -415,9 +415,7 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
       if (!prompt.actions.length && /^\s*(?:\d{1,2}\s*[.)]?|[1-9]️?⃣)\s*$/u.test(choiceText)) {
         return void (await sendBody(chatId, { text: 'Pilihan ini sudah selesai / dibatalkan 🙏' }, { groupId, quoteId: m.key.id }));
       }
-      const i =
-        matchChoice(choiceText, prompt.actions) ??
-        (isJoinIntent(choiceText) ? (() => { const idx = prompt.actions.findIndex((a) => a.id?.startsWith('r:me:') && !/aktifkan lagi/i.test(a.label ?? '')); return idx >= 0 ? idx : null; })() : null);
+      const i = matchChoice(choiceText, prompt.actions) ?? matchActionIntent(choiceText, prompt.actions);
       if (i !== null) {
         const ctx = { ...base, groupId: prompt.groupId, isAdmin: prompt.groupId === groupId ? isAdmin : await isAdminIn(prompt.groupId, [authorJid, altJid]) };
         const r = await core.onAction({ ...ctx, actionId: prompt.actions[i]!.id!, messageId: prompt.messageId });

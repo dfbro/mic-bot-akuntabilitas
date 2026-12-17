@@ -369,6 +369,16 @@ export type WaPromptDoc = InferSchemaType<typeof WaPromptSchema> & { _id: mongoo
 const WaAuthSchema = new Schema({ _id: { type: String }, data: { type: String, required: true } }, { timestamps: true });
 export const WaAuthModel = mongoose.model('WaAuth', WaAuthSchema);
 
+// ---------- WhatsApp: konteks komunitas aktif di DM per user ----------
+const WaDmContextSchema = new Schema(
+  {
+    userId: { type: String, required: true, unique: true },
+    groupId: { type: String, required: true },
+  },
+  { timestamps: true },
+);
+export const WaDmContextModel = mongoose.model('WaDmContext', WaDmContextSchema);
+
 // ---------- Biaya LLM (ringkasan harian, tanpa isi pesan) ----------
 const LlmUsageSchema = new Schema({
   day: { type: String, required: true }, // YYYY-MM-DD (WIB)

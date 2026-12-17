@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { platformOf } from '../src/hsa/adapters/router.ts';
-import { matchChoice, matchCommunity, parseCommand, parseCommunityCommand, parseFormReply, renderBodyWa, renderFormWa, toWaMarkdown } from '../src/hsa/adapters/whatsapp/format.ts';
+import { isJoinIntent, matchChoice, matchCommunity, parseCommand, parseCommunityCommand, parseFormReply, renderBodyWa, renderFormWa, toWaMarkdown } from '../src/hsa/adapters/whatsapp/format.ts';
 import { COMMANDS } from '../src/vsa/shared/commands.ts';
 import { channelRef, mention } from '../src/vsa/shared/types.ts';
 
@@ -142,5 +142,19 @@ describe('multi-komunitas DM', () => {
     expect(matchCommunity('rpl', items)).toBe('ambiguous');
     expect(matchCommunity('9', items)).toBeNull();
     expect(matchCommunity('tkj', items)).toBeNull();
+  });
+});
+
+describe('isJoinIntent', () => {
+  test('mengenali balasan alami ikut pengingat', () => {
+    for (const s of ['Me too gng', 'me too', 'same', 'same here', 'count me in', 'add me', 'join', 'aku juga', 'gw jg', 'ikut dong', 'ikutan', 'melu', 'ingetin aku juga', 'remind me too bro!']) {
+      expect(isJoinIntent(s)).toBe(true);
+    }
+  });
+
+  test('menolak pesan yang bukan niat ikut pengingat', () => {
+    for (const s of ['batal', 'nggak usah', '1', 'bikin PPT', 'me too much work']) {
+      expect(isJoinIntent(s)).toBe(false);
+    }
   });
 });

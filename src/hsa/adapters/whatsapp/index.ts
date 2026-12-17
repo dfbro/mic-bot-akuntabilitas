@@ -265,23 +265,22 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     return out;
   }
 
-  const groupOfTarget = (chatId: string, fallback?: string) => (isJidGroup(chatId) ? chatId : (fallback ?? chatId));
-
   const sender: Sender = {
     async send(msg: OutgoingMessage) {
       const to = msg.to;
       if (to.kind === 'channel') {
-        await sendBody(to.channelId, msg, { groupId: groupOfTarget(to.channelId), quoteId: to.replyTo });
+        await sendBody(to.channelId, msg, { groupId: await resolveGroupId(to.channelId), quoteId: to.replyTo });
       } else if (to.kind === 'dm') {
         try {
           await sendBody(to.member.platformUserId, msg, { groupId: to.member.groupId });
         } catch (err) {
           console.warn('[whatsapp] DM gagal, kirim ke grup:', (err as Error).message);
-          await sendBody(to.fallbackChannelId, to.fallbackText ? { text: to.fallbackText } : msg, { groupId: groupOfTarget(to.fallbackChannelId, to.member.groupId) });
+          const fallbackGroup = isJidGroup(to.fallbackChannelId) ? await resolveGroupId(to.fallbackChannelId) : to.member.groupId;
+          await sendBody(to.fallbackChannelId, to.fallbackText ? { text: to.fallbackText } : msg, { groupId: fallbackGroup });
         }
       } else {
         // Tidak ada thread di WhatsApp → balas pesan jangkarnya di grup.
-        await sendBody(to.channelId, { ...msg, text: `🧵 *${to.name}*\n${msg.text ?? ''}` }, { groupId: groupOfTarget(to.channelId), quoteId: to.anchorMessageId });
+        await sendBody(to.channelId, { ...msg, text: `🧵 *${to.name}*\n${msg.text ?? ''}` }, { groupId: await resolveGroupId(to.channelId), quoteId: to.anchorMessageId });
       }
     },
   };

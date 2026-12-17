@@ -506,9 +506,90 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     }
   }
 
+  const normGroupName = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+  const groupTitle = (name: string) =>
+    name
+      .replace(/[-_]+/g, ' ')
+      .trim()
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+
+  async function parentCommunityId(groupId: string, nearChannelId?: string): Promise<string | null> {
+    for (const jid of [nearChannelId, groupId]) {
+      if (!jid || !isJidGroup(jid)) continue;
+      const m = await meta(jid);
+      if (m?.isCommunity) return m.id;
+      if (m?.linkedParent) return m.linkedParent;
+    }
+    return null;
+  }
+
+  async function botIsCommunityAdmin(parentJid: string): Promise<boolean> {
+    const s = sock;
+    if (!s?.user) return false;
+    const botIds = [s.user.id, (s.user as { lid?: string }).lid].filter(Boolean).map((x) => jidNormalizedUser(x!));
+    if (!botIds.length) return false;
+    const m = await meta(parentJid);
+    return Boolean(m?.participants.find((p) => sameUser(p, botIds))?.admin);
+  }
+
+  async function findCommunityChannel(groupId: string, namesToFind: string[]): Promise<string | null> {
+    const keys = await communityKeys(groupId);
+    const wanted = new Set(namesToFind.map(normGroupName));
+    for (const k of keys) {
+      const m = await meta(k);
+      if (!m || m.isCommunity) continue;
+      if (wanted.has(normGroupName(m.subject))) return m.id;
+    }
+    return null;
+  }
+
+  async function createCommunitySubGroup(
+    groupId: string,
+    name: string,
+    topic: string,
+    nearChannelId: string,
+    participants: string[],
+  ): Promise<string | null> {
+    const parent = await parentCommunityId(groupId, nearChannelId);
+    if (!parent) return null;
+    if (!(await botIsCommunityAdmin(parent))) {
+      console.warn(`[whatsapp] bukan admin komunitas ${parent}, tidak bisa buat grup "${name}"`);
+      return null;
+    }
+    const existing = await findCommunityChannel(parent, [name, groupTitle(name)]);
+    if (existing) return existing;
+    const s = await connected();
+    const botIds = [s.user?.id, (s.user as { lid?: string } | undefined)?.lid].filter(Boolean).map((x) => jidNormalizedUser(x!));
+    const uniqueParts = [...new Set(participants.map((p) => jidNormalizedUser(p)).filter((p) => p && !botIds.includes(p)))];
+    try {
+      const created = await s.communityCreateGroup(groupTitle(name), uniqueParts, parent);
+      if (!created) return null;
+      groupCache.set(created.id, { meta: created, at: Date.now() });
+      if (topic) await s.groupUpdateDescription(created.id, topic).catch(() => undefined);
+      console.log(`[whatsapp] grup komunitas dibuat: "${created.subject}" (${created.id}) di ${parent}`);
+      return created.id;
+    } catch (err) {
+      console.error(`[whatsapp] gagal buat grup komunitas "${name}":`, (err as Error).message);
+      return null;
+    }
+  }
+
   core.registerPlatform(PLATFORM, {
-    // Tidak ada createChannel: WhatsApp tidak punya channel → wawancara memakai grup ini.
     listMembers: (groupId) => membersOf(groupId),
+    findChannel: (groupId, namesToFind) => findCommunityChannel(groupId, namesToFind),
+    createChannel: (groupId, name, topic, nearChannelId) => createCommunitySubGroup(groupId, name, topic, nearChannelId, []),
+    createPrivateChannel: (groupId, name, topic, nearChannelId, allowUserIds) =>
+      createCommunitySubGroup(groupId, name, topic, nearChannelId, allowUserIds),
+    allowUserInChannel: async (_groupId, channelId, userId) => {
+      try {
+        const s = await connected();
+        await s.groupParticipantsUpdate(channelId, [jidNormalizedUser(userId)], 'add');
+        return true;
+      } catch (err) {
+        console.warn(`[whatsapp] gagal tambah ${userId} ke ${channelId}:`, (err as Error).message);
+        return false;
+      }
+    },
   });
 
   // ---------- Koneksi ----------

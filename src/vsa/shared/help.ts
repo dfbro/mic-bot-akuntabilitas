@@ -36,7 +36,7 @@ export function helpText(ctx: HelpContext): string {
       '• /kas sheet — laporan kas otomatis di Google Sheets (bot yang bikinin, cukup login Google); /kas keluar · /kas masuk',
     );
   }
-  if (ctx.textCommands) lines.push('', '_Di WhatsApp, perintah diketik, mis. `/janji list` atau `/bantuan /setup` untuk detail perintah._');
+  if (ctx.textCommands) lines.push('', '_Di WhatsApp, perintah diketik, mis. `/janji list` atau `/bantuan /setup`. Di DM, pakai `/komunitas` untuk lihat/ganti komunitas aktif._');
   return lines.join('\n');
 }
 

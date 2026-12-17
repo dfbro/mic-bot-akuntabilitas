@@ -198,3 +198,28 @@ function usage(spec: CommandSpec, name: string): string {
   const opts = (sub ? sub.options : spec.options) ?? [];
   return `/${name.replace('.', ' ')} ${opts.filter((o) => o.type !== 'channel').map((o) => (o.required ? `<${o.name}>` : `[${o.name}]`)).join(' ')}`.trim();
 }
+
+/** Perintah WhatsApp khusus DM untuk melihat/mengganti komunitas aktif. */
+export function parseCommunityCommand(text: string): { arg: string } | null {
+  const m = text.trim().match(/^[/!](?:komunitas|community|ganti-komunitas)(?:\s+([\s\S]*))?$/i);
+  if (!m) return null;
+  return { arg: (m[1] ?? '').trim() };
+}
+
+/** Cocokkan argumen nomor (1-based) atau nama komunitas (eksak / substring unik). */
+export function matchCommunity<T extends { groupId: string; name: string }>(arg: string, items: T[]): T | 'ambiguous' | null {
+  const raw = arg.trim();
+  if (!raw) return null;
+  if (/^\d+$/.test(raw)) {
+    const idx = Number(raw) - 1;
+    return idx >= 0 && idx < items.length ? items[idx]! : null;
+  }
+  const q = raw.toLowerCase();
+  const exact = items.filter((i) => i.name.toLowerCase() === q || i.groupId.toLowerCase() === q);
+  if (exact.length === 1) return exact[0]!;
+  if (exact.length > 1) return 'ambiguous';
+  const sub = items.filter((i) => i.name.toLowerCase().includes(q));
+  if (sub.length === 1) return sub[0]!;
+  if (sub.length > 1) return 'ambiguous';
+  return null;
+}

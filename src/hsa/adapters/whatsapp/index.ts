@@ -19,10 +19,10 @@ import { COMMANDS } from '../../../vsa/shared/commands.ts';
 import { addMissingMembers } from '../../../vsa/shared/groups.ts';
 import type { Core } from '../../../vsa/index.ts';
 import { type Attachment, type Context, type IncomingMessage, type Member, type MessageBody, type OutgoingMessage, type Reply, type Sender } from '../../../vsa/shared/types.ts';
-import { GroupModel, MemberModel, OnboardingModel, WaPromptModel, type WaPromptDoc } from '../../db/models.ts';
+import { GroupModel, MemberModel, OnboardingModel, WaDmContextModel, WaPromptModel, type WaPromptDoc } from '../../db/models.ts';
 import { sendAll } from '../sendAll.ts';
 import { typingChannel, typingDelayMs } from '../typing.ts';
-import { jidUser, matchChoice, parseCommand, parseFormReply, renderBodyWa, renderFormWa } from './format.ts';
+import { jidUser, matchChoice, matchCommunity, parseCommand, parseCommunityCommand, parseFormReply, renderBodyWa, renderFormWa } from './format.ts';
 
 // Adapter WhatsApp lewat Baileys (WhatsApp Web multi-device, tidak resmi).
 // Satu grup WhatsApp = satu kelas: groupId = channelId = JID grup. Chat pribadi ke bot dipetakan ke
@@ -137,27 +137,47 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     return Boolean(m?.linkedParent || m?.isCommunity);
   }
 
-  async function resolveDmGroupId(ids: string[]): Promise<string | null> {
-    if (!ids.length) return null;
-    const configured = await GroupModel.find({ platform: PLATFORM }, { groupId: 1 }).lean();
-    if (!configured.length) return null;
+  async function resolveDmCommunities(ids: string[]): Promise<{ groupId: string; name: string }[]> {
+    if (!ids.length) return [];
+    const configured = await GroupModel.find({ platform: PLATFORM }, { groupId: 1, className: 1 }).lean();
+    if (!configured.length) return [];
     const memberHits = await MemberModel.find(
       { platform: PLATFORM, groupId: { $in: configured.map((g) => g.groupId) }, platformUserId: { $in: ids }, active: { $ne: false } },
       { groupId: 1 },
     ).lean();
     const hitIds = new Set(memberHits.map((m) => m.groupId));
+    const found: { groupId: string; name: string }[] = [];
     for (const g of configured) {
       const keys = await communityKeys(g.groupId);
       const isComm = (await isCommunityGroup(g.groupId)) || keys.length > 1;
       if (!isComm) continue;
-      if (hitIds.has(g.groupId)) return g.groupId;
-      for (const jid of keys) {
-        const m = await meta(jid);
-        if (m?.participants.some((p) => sameUser(p, ids))) return g.groupId;
+      let isMember = hitIds.has(g.groupId);
+      if (!isMember) {
+        for (const jid of keys) {
+          const m = await meta(jid);
+          if (m?.participants.some((p) => sameUser(p, ids))) {
+            isMember = true;
+            break;
+          }
+        }
       }
+      if (!isMember) continue;
+      const subj = groupCache.get(g.groupId)?.meta.subject ?? (await meta(g.groupId))?.subject;
+      found.push({ groupId: g.groupId, name: g.className || subj || g.groupId });
     }
-    return null;
+    return found;
   }
+
+  async function resolveDmGroupId(ids: string[], known?: { groupId: string; name: string }[]): Promise<string | null> {
+    const communities = known ?? (await resolveDmCommunities(ids));
+    if (!communities.length) return null;
+    const pref = await WaDmContextModel.findOne({ userId: { $in: ids } }, { groupId: 1 }).lean();
+    if (pref && communities.some((c) => c.groupId === pref.groupId)) return pref.groupId;
+    return communities[0]!.groupId;
+  }
+
+  const formatCommunityList = (communities: { groupId: string; name: string }[], activeId: string) =>
+    communities.map((c, i) => `${i + 1}. *${c.name}*${c.groupId === activeId ? ' ✅ (aktif)' : ''}`).join('\n');
 
   /** Satu WhatsApp Community = satu kelas (groupId bersama); grup biasa = JID grup itu sendiri. */
   async function resolveGroupId(chatId: string): Promise<string> {
@@ -349,8 +369,31 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     if (m.pushName) names.set(authorJid, m.pushName);
 
     const userIds = [authorJid, altJid].filter(Boolean);
-    const groupId = isGroup ? await resolveGroupId(chatId) : await resolveDmGroupId(userIds);
+    const dmCommunities = isGroup ? [] : await resolveDmCommunities(userIds);
+    const groupId = isGroup ? await resolveGroupId(chatId) : await resolveDmGroupId(userIds, dmCommunities);
     if (!groupId) return;
+
+    const commCmd = parseCommunityCommand(text);
+    if (commCmd) {
+      if (isGroup) {
+        const g = await GroupModel.findOne({ platform: PLATFORM, groupId }, { className: 1 }).lean();
+        const name = g?.className || groupCache.get(groupId)?.meta.subject || groupId;
+        return void (await sendBody(chatId, { text: `Grup ini sudah terhubung ke komunitas *${name}*.\nPerintah \`/komunitas\` dipakai di chat pribadi (DM) untuk ganti komunitas aktif.` }, { groupId, quoteId: m.key.id }));
+      }
+      if (!commCmd.arg) {
+        const hint = dmCommunities.length > 1 ? '\n\nGanti dengan: `/komunitas <nomor atau nama>`' : '';
+        return void (await sendBody(chatId, { text: `Komunitas kamu:\n${formatCommunityList(dmCommunities, groupId)}${hint}` }, { groupId, quoteId: m.key.id }));
+      }
+      const picked = matchCommunity(commCmd.arg, dmCommunities);
+      if (picked === 'ambiguous') {
+        return void (await sendBody(chatId, { text: `⚠️ Nama "${commCmd.arg}" cocok ke lebih dari satu komunitas. Sebut nomornya:\n${formatCommunityList(dmCommunities, groupId)}` }, { groupId, quoteId: m.key.id }));
+      }
+      if (!picked) {
+        return void (await sendBody(chatId, { text: `⚠️ Komunitas "${commCmd.arg}" tidak ditemukan. Pilihan kamu:\n${formatCommunityList(dmCommunities, groupId)}` }, { groupId, quoteId: m.key.id }));
+      }
+      await WaDmContextModel.updateOne({ userId: { $in: userIds } }, { $set: { userId: authorJid, groupId: picked.groupId } }, { upsert: true });
+      return void (await sendBody(chatId, { text: `✅ Konteks DM sekarang: *${picked.name}*` }, { groupId: picked.groupId, quoteId: m.key.id }));
+    }
 
     const storedMember = !isGroup
       ? await MemberModel.findOne({ platform: PLATFORM, groupId, platformUserId: { $in: userIds } }, { platformUserId: 1, displayName: 1 }).lean()

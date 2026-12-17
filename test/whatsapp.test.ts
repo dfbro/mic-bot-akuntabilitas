@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { platformOf } from '../src/hsa/adapters/router.ts';
-import { matchChoice, parseCommand, parseFormReply, renderBodyWa, renderFormWa, toWaMarkdown } from '../src/hsa/adapters/whatsapp/format.ts';
+import { matchChoice, matchCommunity, parseCommand, parseCommunityCommand, parseFormReply, renderBodyWa, renderFormWa, toWaMarkdown } from '../src/hsa/adapters/whatsapp/format.ts';
 import { COMMANDS } from '../src/vsa/shared/commands.ts';
 import { channelRef, mention } from '../src/vsa/shared/types.ts';
 
@@ -117,5 +117,30 @@ describe('router pengirim', () => {
     expect(platformOf({ to: { kind: 'channel', channelId: GROUP } })).toBe('whatsapp');
     expect(platformOf({ to: { kind: 'channel', channelId: '1562960561786978374' } })).toBe('discord');
     expect(platformOf({ to: { kind: 'dm', member: { platform: 'whatsapp', platformUserId: ANI, groupId: GROUP, displayName: 'Ani' }, fallbackChannelId: GROUP } })).toBe('whatsapp');
+  });
+});
+
+describe('multi-komunitas DM', () => {
+  const items = [
+    { groupId: 'g1@g.us', name: 'XI RPL 1' },
+    { groupId: 'g2@g.us', name: 'XI RPL 2' },
+    { groupId: 'g3@g.us', name: 'OSIS Moklet' },
+  ];
+
+  test('parseCommunityCommand mengenali alias dan argumen', () => {
+    expect(parseCommunityCommand('/komunitas')).toEqual({ arg: '' });
+    expect(parseCommunityCommand('/komunitas 2')).toEqual({ arg: '2' });
+    expect(parseCommunityCommand('!community OSIS Moklet')).toEqual({ arg: 'OSIS Moklet' });
+    expect(parseCommunityCommand('/ganti-komunitas 1')).toEqual({ arg: '1' });
+    expect(parseCommunityCommand('/komunitaslain')).toBeNull();
+  });
+
+  test('matchCommunity cocokkan nomor, nama eksak, substring unik, dan ambiguitas', () => {
+    expect(matchCommunity('2', items)).toEqual(items[1]!);
+    expect(matchCommunity('osis moklet', items)).toEqual(items[2]!);
+    expect(matchCommunity('osis', items)).toEqual(items[2]!);
+    expect(matchCommunity('rpl', items)).toBe('ambiguous');
+    expect(matchCommunity('9', items)).toBeNull();
+    expect(matchCommunity('tkj', items)).toBeNull();
   });
 });

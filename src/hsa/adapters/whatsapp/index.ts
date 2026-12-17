@@ -426,6 +426,39 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     // 2) Perintah teks ("/janji list", "/bantuan").
     // "/help" & "/menu" = alias "/bantuan" (ditangani core seperti perintah lain).
     const commandText = text.replace(/^([/!])(help|menu)\b/i, '$1bantuan');
+    if (isGroup && isAdmin && /^[/!]setup\b/i.test(commandText)) {
+      const chRe = /\b(channel_(?:kas|lomba|tim|utama)):(?:"([^"]+)"|([^\s"]+))/gi;
+      const missing: { key: string; name: string }[] = [];
+      for (let match = chRe.exec(commandText); match; match = chRe.exec(commandText)) {
+        const key = match[1]!.toLowerCase();
+        const name = (match[2] ?? match[3] ?? '').trim();
+        if (!name || /^(ini|sini|here)$/i.test(name) || isJidGroup(name)) continue;
+        if (!resolveChannel(chatId, groupId, isGroup, name)) missing.push({ key, name });
+      }
+      if (missing.length) {
+        const parent = await parentCommunityId(groupId, chatId);
+        if (parent && (await botIsCommunityAdmin(parent))) {
+          const existingGroup = await GroupModel.findOne({ platform: PLATFORM, groupId }, { kas: 1 }).lean();
+          const teamIds = [
+            authorJid,
+            existingGroup?.kas?.treasurerId ?? '',
+            ...(existingGroup?.kas?.reviewerIds ?? []),
+          ].filter(Boolean);
+          for (const item of missing) {
+            const topic =
+              item.key === 'channel_kas'
+                ? 'Kirim foto bukti transfer kas di sini — Kawan yang nyatet 🧾'
+                : item.key === 'channel_tim'
+                  ? 'Channel pengurus kelas — bukti kas dicek di sini oleh bendahara. Dibuat Kawan 🔒'
+                  : item.key === 'channel_lomba'
+                    ? 'Info lomba & beasiswa yang cocok buat kelas ini 🏆'
+                    : '';
+            const members = item.key === 'channel_tim' ? teamIds : [];
+            await createCommunitySubGroup(groupId, item.name, topic, chatId, members);
+          }
+        }
+      }
+    }
     const mentioned = (info?.mentionedJid ?? []).map((j) => jidNormalizedUser(j)).filter((j) => !isBot(j));
     const cmd = parseCommand(
       commandText,
@@ -564,7 +597,7 @@ export function createWhatsAppAdapter(core: Core, opts: WhatsAppOptions): WhatsA
     try {
       const created = await s.communityCreateGroup(groupTitle(name), uniqueParts, parent);
       if (!created) return null;
-      groupCache.set(created.id, { meta: created, at: Date.now() });
+      groupCache.set(created.id, { meta: { ...created, linkedParent: created.linkedParent ?? parent }, at: Date.now() });
       if (topic) await s.groupUpdateDescription(created.id, topic).catch(() => undefined);
       console.log(`[whatsapp] grup komunitas dibuat: "${created.subject}" (${created.id}) di ${parent}`);
       return created.id;

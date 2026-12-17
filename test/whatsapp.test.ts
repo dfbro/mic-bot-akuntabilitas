@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { platformOf } from '../src/hsa/adapters/router.ts';
-import { isJoinIntent, matchActionIntent, matchChoice, matchCommunity, parseCommand, parseCommunityCommand, parseFormReply, renderBodyWa, renderFormWa, toWaMarkdown } from '../src/hsa/adapters/whatsapp/format.ts';
+import { isJoinIntent, matchActionIntent, matchChoice, matchCommunity, matchReaction, parseCommand, parseCommunityCommand, parseFormReply, renderBodyWa, renderFormWa, toWaMarkdown } from '../src/hsa/adapters/whatsapp/format.ts';
 import { COMMANDS } from '../src/vsa/shared/commands.ts';
 import { channelRef, mention } from '../src/vsa/shared/types.ts';
 
@@ -205,5 +205,20 @@ describe('isJoinIntent & matchActionIntent', () => {
     }
     // "iya" di pengingat aktif tidak salah memicu "Ingetin aku juga".
     expect(matchActionIntent('iya', liveReminder)).toBeNull();
+  });
+
+  test('matchReaction memetakan reaksi emoji ke tombol prompt', () => {
+    expect(matchReaction('1️⃣', liveReminder)).toBe(0);
+    expect(matchReaction('2️⃣', liveReminder)).toBe(1);
+    expect(matchReaction('3️⃣', liveReminder)).toBeNull();
+    expect(matchReaction('🙋', liveReminder)).toBe(0);
+    expect(matchReaction('👍', liveReminder)).toBe(0);
+    expect(matchReaction('❤️', liveReminder)).toBe(0);
+    expect(matchReaction('👍', offerReminder)).toBe(0);
+    expect(matchReaction('✅', offerReminder)).toBe(0);
+    expect(matchReaction('❌', offerReminder)).toBe(1);
+    expect(matchReaction('👎', liveReminder)).toBe(1);
+    expect(matchReaction('', liveReminder)).toBeNull();
+    expect(matchReaction('😂', liveReminder)).toBeNull();
   });
 });

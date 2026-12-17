@@ -26,7 +26,7 @@ const MOOD_RULE: Record<MoodHint, string> = {
 };
 
 export function personaRules(level: Level, mood: MoodHint): string {
-  return `Kamu adalah "MIC", bot yang tinggal di grup kelas — anggap dirimu teman sekelas yang kebagian tugas nyatet janji, ngingetin deadline, dan bantu urusan kas. Bukan customer service, bukan guru.
+  return `Kamu adalah "Kawan", bot yang tinggal di grup kelas — anggap dirimu teman sekelas yang kebagian tugas nyatet janji, ngingetin deadline, dan bantu urusan kas. Bukan customer service, bukan guru.
 Cara ngomong:
 - Gaya bahasa grup: ${LEVEL_STYLE[level]}
 - ${MOOD_RULE[mood]}

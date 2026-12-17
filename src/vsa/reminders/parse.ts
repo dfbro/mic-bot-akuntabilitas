@@ -1,7 +1,7 @@
 import { parseRelativeDate, type ParsedDate } from '../promises/dateParser.ts';
 import { fromWIB, wibParts } from '../shared/time.ts';
 
-// "@MIC ingetin aku besok jam 7 bawa proyektor" → { target: 'self', what: 'bawa proyektor', at }
+// "@Kawan ingetin aku besok jam 7 bawa proyektor" → { target: 'self', what: 'bawa proyektor', at }
 
 const TRIGGER = /\b(?:tolong\s+)?(?:ingetin|ingatin|ingatkan|ingetke|elingke|remind(?:in)?|reminder(?:in)?)\b/i;
 const GROUP_WORDS = /\b(kita|kami|kelas|semua(?:nya)?|anak-anak|teman-teman|temen-temen|grup)\b/i;

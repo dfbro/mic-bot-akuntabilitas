@@ -22,13 +22,13 @@ export function startScheduler(core: Core, sender: Sender, baseIntervalMs = 60_0
     try {
       const messages = await core.tick();
       await beat();
-      if (failures >= ALERT_AFTER_FAILURES) alert?.('✅ Scheduler MIC-Bot pulih.');
+      if (failures >= ALERT_AFTER_FAILURES) alert?.('✅ Scheduler Kawan pulih.');
       failures = 0;
       await sendAll(sender, messages, 'scheduler');
       if (messages.length) console.log(`[scheduler] ${messages.length} pesan terkirim`);
     } catch (err) {
       console.error('[scheduler] tick gagal:', err);
-      if (++failures === ALERT_AFTER_FAILURES) alert?.(`⚠️ Scheduler MIC-Bot gagal ${failures}x berturut-turut: ${(err as Error).message?.slice(0, 200)}. Pengingat tidak terkirim sampai pulih.`);
+      if (++failures === ALERT_AFTER_FAILURES) alert?.(`⚠️ Scheduler Kawan gagal ${failures}x berturut-turut: ${(err as Error).message?.slice(0, 200)}. Pengingat tidak terkirim sampai pulih.`);
     } finally {
       running = false;
     }

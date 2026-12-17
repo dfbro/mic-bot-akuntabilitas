@@ -216,7 +216,7 @@ const COLOR = {
   badText: rgb('#7F1D1D'),
 };
 const MONEY = { type: 'CURRENCY', pattern: '"Rp"#,##0;-"Rp"#,##0;"Rp"0' };
-export const PROTECT_NOTE = 'Diisi otomatis oleh MIC-Bot';
+export const PROTECT_NOTE = 'Diisi otomatis oleh Kawan';
 
 /**
  * Permintaan batchUpdate untuk merapikan tab buatan bot. Diterapkan ulang tiap sinkron (jumlah baris

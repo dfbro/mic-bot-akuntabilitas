@@ -28,7 +28,7 @@ const TUTUR = [
 export const COMMANDS: CommandSpec[] = [
   {
     name: 'bantuan',
-    description: 'Cara pakai MIC-Bot (singkat)',
+    description: 'Cara pakai Kawan (singkat)',
     options: [{ name: 'perintah', description: 'Nama perintah untuk lihat detailnya, mis. setup atau kas', type: 'string' }],
   },
   { name: 'ping', description: 'Cek bot hidup' },
@@ -145,7 +145,7 @@ export const COMMANDS: CommandSpec[] = [
   },
   {
     name: 'ingetin',
-    description: 'Minta diingatkan (bisa juga: "@MIC ingetin aku besok jam 7 …")',
+    description: 'Minta diingatkan (bisa juga: "@Kawan ingetin aku besok jam 7 …")',
     options: [
       { name: 'apa', description: 'Mau diingetin soal apa', type: 'string', required: true },
       { name: 'kapan', description: 'Mis. besok jam 7, jumat sore, tgl 30', type: 'string', required: true },

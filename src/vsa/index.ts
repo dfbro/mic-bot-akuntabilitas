@@ -178,14 +178,14 @@ export function createCore(llm: LLMProvider, deps: CoreDeps = {}): Core {
       if (kasHere && msg.attachments.length) {
         return handleKasProof(llm, msg, group);
       }
-      // "@MIC bisa apa aja?" → panduan singkat (jangan diserahkan ke LLM supaya selalu akurat).
+      // "@Kawan bisa apa aja?" → panduan singkat (jangan diserahkan ke LLM supaya selalu akurat).
       if (msg.mentionsBot && HELP_WORDS.test(msg.text) && msg.text.length < 80) {
         return [{ to: { kind: 'channel', channelId: msg.channelId, replyTo: msg.id }, text: helpText({ isAdmin: Boolean(msg.authorIsAdmin), kasChannelId: group.kasChannelId, textCommands: msg.platform === 'whatsapp' }) }];
       }
-      // "@MIC ingetin aku besok jam 7 …" → pengingat pribadi/kelas.
+      // "@Kawan ingetin aku besok jam 7 …" → pengingat pribadi/kelas.
       const remind = await handleReminderRequest(msg, group);
       if (remind) return remind;
-      // "@MIC ada lomba nih https://…" → baca halamannya jadi draf info lomba.
+      // "@Kawan ada lomba nih https://…" → baca halamannya jadi draf info lomba.
       const oppLink = await handleOppLink(llm, deps.reader, msg, group);
       if (oppLink) return oppLink;
       // "jadi dong" untuk janji yang baru ditanya → konfirmasi tanpa klik.

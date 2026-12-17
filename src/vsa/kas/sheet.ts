@@ -85,7 +85,7 @@ export function buildKasSheet(i: KasSheetInput): SheetTab[] {
     ['Belum lunas periode ini', `${statusNow.unpaid.length} anggota`],
     [],
     ['Cara pakai'],
-    ['• Semua tab diisi otomatis oleh MIC-Bot dari catatan kas kelas; jangan diedit (Google akan memberi peringatan).'],
+    ['• Semua tab diisi otomatis oleh Kawan dari catatan kas kelas; jangan diedit (Google akan memberi peringatan).'],
     ['• Catatan sendiri? Buat tab baru — tab itu tidak disentuh bot.'],
     ['• Pengeluaran / pemasukan lain dicatat lewat /kas keluar dan /kas masuk di Discord.'],
     ['• Siapa yang belum bayar: tab Status Iuran. Klik ikon filter di baris judul untuk menyaring (mis. per anggota atau periode).'],
